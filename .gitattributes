@@ -1,0 +1,17 @@
+# Enforce LF line endings across all text files on macOS, Linux, and Windows
+* text=auto eol=lf
+
+# Explicit binary assets (prevent newline mangling and noisy diffs)
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.webp binary
+*.ico binary
+*.icns binary
+*.pdf binary
+*.woff binary
+*.woff2 binary
+*.ttf binary
+*.otf binary
+*.zip binary

@@ -1,0 +1,324 @@
+/* Scholarly Studio Design Tokens & Extensible [data-accent] Layer */
+:root {
+  color-scheme: light;
+
+  /* 4-Tier Tonal Surface Hierarchy (Gallery Paper & Cool Stone) */
+  --sidebar: #f1f4f9; /* Zone 1: Recessed Navigation Rail */
+  --background: #f7f8fb; /* Zone 2: Calm Workspace Browsing Stage */
+  --card: #ffffff; /* Zone 3 / Sheets: Elevated Reading & Cards */
+  --popover: #ffffff;
+  --surface-sunken: #edf1f7; /* Wells, segmented track, PDF canvas backdrop */
+  --surface-hover: rgba(17, 22, 35, 0.045);
+
+  /* Ink Hierarchy (All WCAG AA >= 4.5:1 on --background and --card) */
+  --foreground: #111623; /* Primary ink (~16.8:1) */
+  --card-foreground: #111623;
+  --popover-foreground: #111623;
+  --secondary-foreground: #3e485e; /* Supporting copy (~8.9:1) */
+  --muted-foreground: #5d677e; /* Muted metadata (~5.3:1) */
+
+  /* Neutral Controls & Hairlines */
+  --secondary: #edf1f7;
+  --muted: #edf1f7;
+  --border: rgba(17, 22, 35, 0.09);
+  --border-strong: rgba(17, 22, 35, 0.16);
+  --input: rgba(17, 22, 35, 0.12);
+
+  /* Sidebar Semantic Mappings */
+  --sidebar-foreground: #111623;
+  --sidebar-border: rgba(17, 22, 35, 0.08);
+
+  /* Default Accent Preset: Ultramarine Cobalt */
+  --primary: #2b4acb;
+  --primary-hover: #233eb0;
+  --primary-foreground: #ffffff;
+  --accent: #e8eefb;
+  --accent-foreground: #1c3599;
+  --ring: #2b4acb;
+  --sidebar-primary: #2b4acb;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #e4ebf7;
+  --sidebar-accent-foreground: #111623;
+  --sidebar-ring: #2b4acb;
+
+  /* Destructive */
+  --destructive: #c81e1e;
+  --destructive-foreground: #ffffff;
+
+  /* Refined Low-Noise Semantic Status Tokens (Light) */
+  --status-success: #166534;
+  --status-success-bg: #eefbf3;
+  --status-success-border: rgba(22, 101, 52, 0.18);
+  --status-warning: #9a4a06;
+  --status-warning-bg: #fff8eb;
+  --status-warning-border: rgba(154, 74, 6, 0.2);
+  --status-error: #b91c1c;
+  --status-error-bg: #fef2f2;
+  --status-error-border: rgba(185, 28, 28, 0.2);
+  --status-info: #1e40af;
+  --status-info-bg: #eff4ff;
+  --status-info-border: rgba(30, 64, 175, 0.18);
+  --status-purple: #5b21b6;
+  --status-purple-bg: #f4f1ff;
+  --status-purple-border: rgba(91, 33, 182, 0.18);
+
+  /* Search Highlight */
+  --mark-bg: #fde68a;
+  --mark-ink: #111623;
+
+  /* Code Syntax Highlighting (Light) */
+  --code-bg: #f4f6fa;
+  --code-border: rgba(17, 22, 35, 0.09);
+  --code-ink: #171d2b;
+  --code-keyword: #6d28d9;
+  --code-string: #0f766e;
+  --code-number: #b45309;
+  --code-comment: #647087;
+  --code-fn: #1d4ed8;
+  --code-type: #9a3412;
+
+  /* Course Jewel Accents (Light: deep saturated OKLCH) */
+  --course-cobalt: oklch(0.49 0.18 262);
+  --course-lagoon: oklch(0.5 0.12 186);
+  --course-orchid: oklch(0.5 0.19 298);
+  --course-solar: oklch(0.58 0.16 64);
+  --course-alpine: oklch(0.49 0.14 156);
+  --course-twilight: oklch(0.48 0.18 275);
+  --course-wash-strength: 8%;
+
+  /* Dot Grid (Onboarding backdrop) */
+  --dot-grid-color: rgba(17, 22, 35, 0.06);
+
+  /* Typography (100% locally bundled variable fonts) */
+  --font-sans:
+    "Plus Jakarta Sans Variable", "Plus Jakarta Sans", -apple-system,
+    BlinkMacSystemFont, "SF Pro Text", "Segoe UI", sans-serif;
+  --font-mono:
+    "JetBrains Mono Variable", "JetBrains Mono", ui-monospace, "SF Mono",
+    SFMono-Regular, Menlo, Consolas, monospace;
+
+  /* Geometry, Typography Scale & Motion */
+  --radius: 0.625rem; /* 10px tactile desktop radius */
+  --text-heading: 0.9375rem; /* 15px */
+  --text-body: 0.84375rem; /* 13.5px */
+  --text-compact: 0.75rem; /* 12px */
+  --ease-out-quart: cubic-bezier(0.22, 1, 0.36, 1);
+  --duration-fast: 160ms;
+  --duration-normal: 210ms;
+}
+
+.dark,
+[data-theme="dark"] {
+  color-scheme: dark;
+
+  /* 4-Tier Tonal Surface Hierarchy (Midnight Library) */
+  --sidebar: #0b0e14;
+  --background: #10141d;
+  --card: #161b26;
+  --popover: #181e2a;
+  --surface-sunken: #0c1017;
+  --surface-hover: rgba(236, 240, 248, 0.055);
+
+  /* Ink Hierarchy */
+  --foreground: #ecf0f8;
+  --card-foreground: #ecf0f8;
+  --popover-foreground: #ecf0f8;
+  --secondary-foreground: #b4bfce;
+  --muted-foreground: #8a96ac;
+
+  /* Neutral Controls & Hairlines */
+  --secondary: #1b2230;
+  --muted: #1b2230;
+  --border: rgba(226, 234, 255, 0.09);
+  --border-strong: rgba(226, 234, 255, 0.17);
+  --input: rgba(226, 234, 255, 0.12);
+
+  /* Sidebar */
+  --sidebar-foreground: #ecf0f8;
+  --sidebar-border: rgba(226, 234, 255, 0.08);
+
+  /* Default Dark Accent: Luminous Cobalt */
+  --primary: #7b9cff;
+  --primary-hover: #93afff;
+  --primary-foreground: #091022;
+  --accent: rgba(123, 156, 255, 0.14);
+  --accent-foreground: #dce6ff;
+  --ring: #7b9cff;
+  --sidebar-primary: #7b9cff;
+  --sidebar-primary-foreground: #091022;
+  --sidebar-accent: rgba(123, 156, 255, 0.13);
+  --sidebar-accent-foreground: #ecf0f8;
+  --sidebar-ring: #7b9cff;
+
+  /* Destructive */
+  --destructive: #f87171;
+  --destructive-foreground: #180606;
+
+  /* Semantic Status Tokens (Dark) */
+  --status-success: #4ade80;
+  --status-success-bg: rgba(34, 197, 94, 0.12);
+  --status-success-border: rgba(74, 222, 128, 0.24);
+  --status-warning: #fbbf24;
+  --status-warning-bg: rgba(245, 158, 11, 0.12);
+  --status-warning-border: rgba(251, 191, 36, 0.24);
+  --status-error: #f87171;
+  --status-error-bg: rgba(239, 68, 68, 0.12);
+  --status-error-border: rgba(248, 113, 113, 0.24);
+  --status-info: #7aa2ff;
+  --status-info-bg: rgba(96, 165, 250, 0.14);
+  --status-info-border: rgba(122, 162, 255, 0.26);
+  --status-purple: #c4b5fd;
+  --status-purple-bg: rgba(167, 139, 250, 0.14);
+  --status-purple-border: rgba(196, 181, 253, 0.26);
+
+  /* Search Highlight */
+  --mark-bg: rgba(250, 204, 21, 0.26);
+  --mark-ink: #fef08a;
+
+  /* Code Syntax Highlighting (Dark) */
+  --code-bg: #0c1017;
+  --code-border: rgba(226, 234, 255, 0.09);
+  --code-ink: #e4e9f2;
+  --code-keyword: #c4b5fd;
+  --code-string: #5eead4;
+  --code-number: #fdba74;
+  --code-comment: #7d89a3;
+  --code-fn: #93c5fd;
+  --code-type: #fcd34d;
+
+  /* Course Jewel Accents (Dark: luminous pastel-jewel OKLCH) */
+  --course-cobalt: oklch(0.74 0.14 262);
+  --course-lagoon: oklch(0.75 0.11 186);
+  --course-orchid: oklch(0.75 0.15 298);
+  --course-solar: oklch(0.79 0.14 72);
+  --course-alpine: oklch(0.74 0.13 156);
+  --course-twilight: oklch(0.73 0.14 275);
+  --course-wash-strength: 12%;
+
+  /* Dot Grid (Dark) */
+  --dot-grid-color: rgba(226, 234, 255, 0.055);
+}
+
+/* ============================================================================
+ * Extensible Accent Presets ([data-accent="<id>"])
+ * ============================================================================ */
+
+:root[data-accent="cobalt"] {
+  --primary: #2b4acb;
+  --primary-hover: #233eb0;
+  --primary-foreground: #ffffff;
+  --accent: #e8eefb;
+  --accent-foreground: #1c3599;
+  --ring: #2b4acb;
+  --sidebar-primary: #2b4acb;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #e4ebf7;
+  --sidebar-accent-foreground: #111623;
+  --sidebar-ring: #2b4acb;
+}
+
+:root.dark[data-accent="cobalt"],
+.dark[data-accent="cobalt"],
+[data-theme="dark"][data-accent="cobalt"] {
+  --primary: #7b9cff;
+  --primary-hover: #93afff;
+  --primary-foreground: #091022;
+  --accent: rgba(123, 156, 255, 0.14);
+  --accent-foreground: #dce6ff;
+  --ring: #7b9cff;
+  --sidebar-primary: #7b9cff;
+  --sidebar-primary-foreground: #091022;
+  --sidebar-accent: rgba(123, 156, 255, 0.13);
+  --sidebar-accent-foreground: #ecf0f8;
+  --sidebar-ring: #7b9cff;
+}
+
+:root[data-accent="indigo"] {
+  --primary: #4f46e5;
+  --primary-hover: #4338ca;
+  --primary-foreground: #ffffff;
+  --accent: #ecebff;
+  --accent-foreground: #3730a3;
+  --ring: #4f46e5;
+  --sidebar-primary: #4f46e5;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #e6e4fa;
+  --sidebar-accent-foreground: #111623;
+  --sidebar-ring: #4f46e5;
+}
+
+:root.dark[data-accent="indigo"],
+.dark[data-accent="indigo"],
+[data-theme="dark"][data-accent="indigo"] {
+  --primary: #9b95ff;
+  --primary-hover: #afaaff;
+  --primary-foreground: #0f0d2b;
+  --accent: rgba(155, 149, 255, 0.14);
+  --accent-foreground: #e5e3ff;
+  --ring: #9b95ff;
+  --sidebar-primary: #9b95ff;
+  --sidebar-primary-foreground: #0f0d2b;
+  --sidebar-accent: rgba(155, 149, 255, 0.13);
+  --sidebar-accent-foreground: #ecf0f8;
+  --sidebar-ring: #9b95ff;
+}
+
+:root[data-accent="forest"] {
+  --primary: #16654e;
+  --primary-hover: #11523f;
+  --primary-foreground: #ffffff;
+  --accent: #e5f4ef;
+  --accent-foreground: #0f4a39;
+  --ring: #16654e;
+  --sidebar-primary: #16654e;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #dff0ea;
+  --sidebar-accent-foreground: #111623;
+  --sidebar-ring: #16654e;
+}
+
+:root.dark[data-accent="forest"],
+.dark[data-accent="forest"],
+[data-theme="dark"][data-accent="forest"] {
+  --primary: #56d4ad;
+  --primary-hover: #72dec0;
+  --primary-foreground: #062118;
+  --accent: rgba(86, 212, 173, 0.14);
+  --accent-foreground: #d1fae5;
+  --ring: #56d4ad;
+  --sidebar-primary: #56d4ad;
+  --sidebar-primary-foreground: #062118;
+  --sidebar-accent: rgba(86, 212, 173, 0.13);
+  --sidebar-accent-foreground: #ecf0f8;
+  --sidebar-ring: #56d4ad;
+}
+
+:root[data-accent="slate"] {
+  --primary: #202636;
+  --primary-hover: #151a26;
+  --primary-foreground: #ffffff;
+  --accent: #e8ecf3;
+  --accent-foreground: #111623;
+  --ring: #3e485e;
+  --sidebar-primary: #202636;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #e3e8f0;
+  --sidebar-accent-foreground: #111623;
+  --sidebar-ring: #3e485e;
+}
+
+:root.dark[data-accent="slate"],
+.dark[data-accent="slate"],
+[data-theme="dark"][data-accent="slate"] {
+  --primary: #d5ddf0;
+  --primary-hover: #e5ebf8;
+  --primary-foreground: #0b0e14;
+  --accent: rgba(213, 221, 240, 0.13);
+  --accent-foreground: #ecf0f8;
+  --ring: #9aa7c2;
+  --sidebar-primary: #d5ddf0;
+  --sidebar-primary-foreground: #0b0e14;
+  --sidebar-accent: rgba(213, 221, 240, 0.12);
+  --sidebar-accent-foreground: #ecf0f8;
+  --sidebar-ring: #9aa7c2;
+}

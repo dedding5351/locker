@@ -1,0 +1,96 @@
+name: Bug Report
+description: Report a reproducible bug in Locker
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        ### Privacy & Credential Redaction Warning
+        **NEVER attach or paste** `.locker/locker.db`, `credentials.enc`, `credentials.dev.enc`, `dev-master.key`, Canvas/Gradescope session cookies, Personal Access Tokens (PATs), Google OAuth tokens, or browser HAR files.
+        For security vulnerabilities, report privately via [GitHub Security Advisories](https://github.com/dedding5351/locker/security/advisories/new) instead of opening a public issue.
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Canvas Sync & Multi-Account
+        - Gradescope Connector
+        - Deep Link Harvester
+        - Workspace, Readers & Search
+        - Vault Organizer & Storage
+        - Gemini Notebook Export
+        - Demo Mode / Onboarding
+        - Packaging / Build / CI
+        - Other
+    validations:
+      required: true
+
+  - type: dropdown
+    id: os
+    attributes:
+      label: Operating System
+      options:
+        - macOS (Apple Silicon)
+        - macOS (Intel)
+        - Windows 11 / 10 (x86_64)
+        - Linux (Ubuntu / Debian)
+        - Linux (Fedora / Arch / Other)
+    validations:
+      required: true
+
+  - type: input
+    id: version
+    attributes:
+      label: Locker Version or Commit SHA
+      placeholder: "e.g., v0.1.0 or commit abc1234"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: install_method
+    attributes:
+      label: How did you run Locker?
+      options:
+        - Pre-built installer from GitHub Releases
+        - Built from source (pnpm tauri build)
+        - Local dev mode (pnpm tauri dev)
+        - Browser preview (pnpm dev)
+    validations:
+      required: true
+
+  - type: textarea
+    id: description
+    attributes:
+      label: Describe the bug
+      description: What happened, and what did you expect to happen instead?
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open Locker (or launch with `LOCKER_DEMO=1`)
+        2. Go to ...
+        3. Click ...
+        4. Observe error
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Redacted logs or error message (optional)
+      description: Paste only redacted error messages or `RUST_LOG=locker=debug` excerpts with all tokens, cookies, and private identifiers removed.
+      render: text
+
+  - type: checkboxes
+    id: privacy_check
+    attributes:
+      label: Privacy & security confirmation
+      options:
+        - label: I confirm this report contains NO cookies, tokens, `.locker/locker.db` files, `credentials*.enc` files, HAR captures, or private student/faculty PII.
+          required: true

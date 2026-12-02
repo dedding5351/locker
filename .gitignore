@@ -1,0 +1,48 @@
+# Private agent specs, scratchpads, and handoff artifacts
+/private/*
+/private
+.agents/
+skills-lock.json
+
+# OS & Editor files
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+.idea/
+
+# Node / Frontend
+node_modules/
+dist/
+dist-ssr/
+*.local
+.vite/
+
+# Rust / Tauri
+/src-tauri/target/
+/src-tauri/gen/schemas/
+/target/
+*.rs.bk
+
+# Logs & Coverage
+logs/
+*.log
+npm-debug.log*
+pnpm-debug.log*
+coverage/
+
+# Local test vaults & secrets
+.env
+.env.*
+!.env.example
+.envrc
+*.db
+*.db-shm
+*.db-wal
+credentials*.enc
+*master.key
+*.pem
+*.key

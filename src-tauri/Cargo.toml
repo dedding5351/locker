@@ -1,0 +1,100 @@
+[package]
+name = "locker"
+version = "0.1.0"
+description = "Local-first desktop workspace and academic archive for Canvas by Instructure"
+authors = ["Locker Contributors"]
+license = "MIT"
+edition = "2021"
+rust-version = "1.90"
+repository = "https://github.com/dedding5351/locker"
+homepage = "https://github.com/dedding5351/locker"
+readme = "../README.md"
+keywords = ["canvas", "lms", "education", "archive", "tauri"]
+categories = ["education", "gui"]
+
+[lib]
+name = "locker_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+# Tauri v2 core & plugins
+tauri = { version = "2", features = [] }
+tauri-plugin-dialog = "2"
+tauri-plugin-opener = "2"
+
+# Serialization & Error handling
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+
+# Async runtime & streams
+tokio = { version = "1", features = [
+    "rt-multi-thread",
+    "macros",
+    "time",
+    "sync",
+    "net",
+    "io-util",
+    "fs",
+] }
+tokio-util = { version = "0.7", features = ["rt"] }
+futures = "0.3"
+
+# HTTP & URL handling (rustls only, no native-tls)
+reqwest = { version = "0.12", default-features = false, features = [
+    "rustls-tls",
+    "json",
+    "stream",
+    "gzip",
+    "deflate",
+    "brotli",
+    "cookies",
+] }
+url = { version = "2", features = ["serde"] }
+http = "1"
+percent-encoding = "2"
+mime_guess = "2"
+regex = "1"
+
+# Database & Connection pooling (aligned rusqlite 0.42 + r2d2_sqlite 0.37)
+rusqlite = { version = "0.42", features = ["bundled"] }
+r2d2 = "0.8"
+r2d2_sqlite = "0.37"
+
+# OS credential storage + envelope encryption (master key in OS store, AEAD ciphertext on disk)
+keyring = { version = "3", features = [
+    "apple-native",
+    "windows-native",
+    "sync-secret-service",
+    "crypto-rust",
+] }
+chacha20poly1305 = "0.10"
+zeroize = "1"
+
+# HTML parsing, sanitization & Markdown conversion
+scraper = "0.29"
+ammonia = "4"
+htmd = "0.6"
+
+# Document & PDF text extraction (aligned lopdf 0.42 + pdf-extract 0.12)
+lopdf = "0.42"
+pdf-extract = "0.12"
+zip = { version = "9", default-features = false, features = ["deflate"] }
+quick-xml = "0.42"
+
+# Hashing, IDs, time, filesystem & logging
+sha2 = "0.10"
+hex = "0.4"
+uuid = { version = "1", features = ["v4", "serde"] }
+chrono = { version = "0.4", features = ["serde"] }
+dirs = "6"
+tempfile = "3"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+
+[dev-dependencies]
+axum = "0.8"
+tower = { version = "0.5", features = ["util"] }

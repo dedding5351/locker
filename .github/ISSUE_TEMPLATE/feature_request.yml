@@ -1,0 +1,47 @@
+name: Feature Request
+description: Suggest an improvement or new capability for Locker
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Locker is strictly read-only toward institutional LMS platforms (Canvas, Gradescope) and never bypasses paywalls, login gates, or DRM. Please keep these core principles in mind when proposing new capabilities.
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or use case
+      description: What academic archival or study workflow friction does this solve?
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+      description: Describe how you envision the feature working in Locker.
+    validations:
+      required: true
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered (optional)
+      description: Any workarounds or alternative approaches you considered?
+
+  - type: dropdown
+    id: scope
+    attributes:
+      label: Area
+      options:
+        - Canvas Sync & Harvester
+        - Gradescope Connector
+        - Readers, Search & Workspace UI
+        - Vault Layout & Portability
+        - Gemini Notebook Export
+        - Cross-Platform / Accessibility
+        - Documentation / Developer Experience
+        - Other
+    validations:
+      required: true

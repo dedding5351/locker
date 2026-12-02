@@ -1,0 +1,172 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  build-release:
+    name: Build (${{ matrix.label }})
+    runs-on: ${{ matrix.platform }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - label: macOS Apple Silicon (aarch64)
+            platform: macos-latest
+            rust_target: aarch64-apple-darwin
+            tauri_args: --target aarch64-apple-darwin
+          - label: macOS Intel (x86_64)
+            platform: macos-latest
+            rust_target: x86_64-apple-darwin
+            tauri_args: --target x86_64-apple-darwin
+          - label: Windows (x86_64)
+            platform: windows-latest
+            rust_target: x86_64-pc-windows-msvc
+            tauri_args: ""
+          - label: Linux (x86_64)
+            platform: ubuntu-22.04
+            rust_target: x86_64-unknown-linux-gnu
+            tauri_args: ""
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Setup Rust stable
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.rust_target }}
+
+      - name: Cache Cargo artifacts
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri -> target
+
+      - name: Install Linux Tauri v2 and Secret Service dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential \
+            pkg-config \
+            libssl-dev \
+            libdbus-1-dev \
+            libgtk-3-dev \
+            libwebkit2gtk-4.1-dev \
+            libayatana-appindicator3-dev \
+            librsvg2-dev \
+            patchelf \
+            xdg-utils
+
+      - name: Install frontend dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build Tauri installers (and upload to GitHub Release on v* tags)
+        uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # Optional compile-time Google Desktop OAuth client for 1-click Gemini Notebook upload.
+          # When unset, Local Notebook Pack export and BYO Google OAuth in Settings work out of the box.
+          LOCKER_GOOGLE_OAUTH_CLIENT_ID: ${{ secrets.LOCKER_GOOGLE_OAUTH_CLIENT_ID }}
+          LOCKER_GOOGLE_OAUTH_CLIENT_SECRET: ${{ secrets.LOCKER_GOOGLE_OAUTH_CLIENT_SECRET }}
+          # --- Optional Code Signing & Notarization Hooks (disabled by default for v0.1.0 unsigned releases) ---
+          # macOS Apple Developer signing & notarization:
+          # APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          # APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          # APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+          # APPLE_ID: ${{ secrets.APPLE_ID }}
+          # APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
+          # APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          #
+          # Windows Authenticode signing (configure bundle.windows.certificateThumbprint / signCommand in tauri.conf.json):
+          # WINDOWS_CERTIFICATE: ${{ secrets.WINDOWS_CERTIFICATE }}
+          # WINDOWS_CERTIFICATE_PASSWORD: ${{ secrets.WINDOWS_CERTIFICATE_PASSWORD }}
+        with:
+          tagName: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || '' }}
+          releaseName: "Locker v__VERSION__"
+          releaseBody: |
+            ## Locker v__VERSION__
+
+            See [CHANGELOG.md](https://github.com/dedding5351/locker/blob/main/CHANGELOG.md) for the full list of changes and `SHA256SUMS.txt` below to verify your download.
+
+            ### First-Launch Notes for Unsigned Binaries
+            - **macOS:** If Gatekeeper reports that Locker cannot be opened because the developer cannot be verified, move `Locker.app` to `/Applications` and run:
+              ```bash
+              xattr -cr /Applications/Locker.app
+              ```
+            - **Windows:** If Microsoft Defender SmartScreen displays a warning, click **More info** -> **Run anyway**.
+            - **Linux:** Ensure a FreeDesktop Secret Service daemon (`gnome-keyring` or `kwallet`) is running for encrypted credential storage.
+          # Keep tagged releases as draft until notices & SHA256SUMS.txt are reviewed and published.
+          releaseDraft: true
+          prerelease: false
+          args: ${{ matrix.tauri_args }}
+
+      - name: Upload workflow build artifacts (dry-run / verification)
+        if: github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@v4
+        with:
+          name: locker-${{ matrix.rust_target }}
+          path: |
+            src-tauri/target/**/release/bundle/**/*.dmg
+            src-tauri/target/**/release/bundle/**/*.app.tar.gz
+            src-tauri/target/**/release/bundle/**/*.msi
+            src-tauri/target/**/release/bundle/**/*.exe
+            src-tauri/target/**/release/bundle/**/*.AppImage
+            src-tauri/target/**/release/bundle/**/*.deb
+            src-tauri/target/**/release/bundle/**/*.rpm
+          if-no-files-found: warn
+
+  publish-notices-and-checksums:
+    name: Attach Notices & SHA256SUMS.txt
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [build-release]
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Upload LICENSE and THIRD_PARTY_NOTICES.md to release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release upload "${{ github.ref_name }}" LICENSE THIRD_PARTY_NOTICES.md --clobber
+
+      - name: Download release assets and generate SHA256SUMS.txt
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          mkdir -p release-assets
+          gh release download "${{ github.ref_name }}" --dir release-assets --clobber
+          rm -f release-assets/SHA256SUMS.txt
+          (
+            cd release-assets
+            LC_ALL=C sha256sum * > ../SHA256SUMS.txt
+          )
+          cat SHA256SUMS.txt
+
+      - name: Upload SHA256SUMS.txt to release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release upload "${{ github.ref_name }}" SHA256SUMS.txt --clobber

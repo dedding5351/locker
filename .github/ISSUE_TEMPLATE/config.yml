@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Security Vulnerability Report (Private)
+    url: https://github.com/dedding5351/locker/security/advisories/new
+    about: Privately report security issues, credential risks, or privacy leaks via GitHub Security Advisories.
+  - name: Questions & Community Discussions
+    url: https://github.com/dedding5351/locker/discussions
+    about: Ask setup questions, share vault layout templates, or discuss ideas with the community.

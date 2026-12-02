@@ -1,0 +1,9 @@
+dist/
+node_modules/
+src-tauri/
+docs/
+.github/
+private/
+.agents/
+*.md
+pnpm-lock.yaml

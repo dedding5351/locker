@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#1E3A8A" />
+      <stop offset="52%" stop-color="#3B5BDB" />
+      <stop offset="100%" stop-color="#6366F1" />
+    </linearGradient>
+    <radialGradient id="aurora1" cx="22%" cy="18%" r="55%">
+      <stop offset="0%" stop-color="#38BDF8" stop-opacity="0.55" />
+      <stop offset="100%" stop-color="#38BDF8" stop-opacity="0" />
+    </radialGradient>
+    <radialGradient id="aurora2" cx="82%" cy="82%" r="55%">
+      <stop offset="0%" stop-color="#C084FC" stop-opacity="0.45" />
+      <stop offset="100%" stop-color="#C084FC" stop-opacity="0" />
+    </radialGradient>
+  </defs>
+
+  <!-- Rounded macOS-style app tile -->
+  <rect x="64" y="64" width="896" height="896" rx="208" ry="208" fill="url(#bg)" />
+  <rect x="64" y="64" width="896" height="896" rx="208" ry="208" fill="url(#aurora1)" />
+  <rect x="64" y="64" width="896" height="896" rx="208" ry="208" fill="url(#aurora2)" />
+
+  <!-- Subtle inner rim -->
+  <rect x="84" y="84" width="856" height="856" rx="190" ry="190" fill="none" stroke="#FFFFFF" stroke-opacity="0.18" stroke-width="6" />
+
+  <!-- Locker Door Body -->
+  <rect x="272" y="208" width="480" height="608" rx="64" ry="64" fill="#FFFFFF" fill-opacity="0.96" />
+
+  <!-- Top Locker Vent Slots -->
+  <rect x="352" y="292" width="320" height="32" rx="16" fill="#3B5BDB" fill-opacity="0.88" />
+  <rect x="352" y="352" width="320" height="32" rx="16" fill="#3B5BDB" fill-opacity="0.62" />
+  <rect x="352" y="412" width="220" height="32" rx="16" fill="#3B5BDB" fill-opacity="0.38" />
+
+  <!-- Archive Shelf / Book Divider -->
+  <rect x="352" y="544" width="212" height="176" rx="28" fill="#EEF2FF" />
+  <rect x="384" y="584" width="148" height="22" rx="11" fill="#3B5BDB" fill-opacity="0.45" />
+  <rect x="384" y="628" width="112" height="22" rx="11" fill="#3B5BDB" fill-opacity="0.3" />
+  <rect x="384" y="672" width="132" height="22" rx="11" fill="#3B5BDB" fill-opacity="0.22" />
+
+  <!-- Locker Handle / Latch -->
+  <rect x="616" y="536" width="56" height="156" rx="28" fill="#3B5BDB" />
+  <circle cx="644" cy="576" r="12" fill="#FFFFFF" />
+</svg>

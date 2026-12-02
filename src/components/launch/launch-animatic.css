@@ -1,0 +1,150 @@
+/* Scoped styles for Locker's Crisp Geometric Vector launch animatic.
+ * Explicit transition properties only; strictly honors prefers-reduced-motion.
+ */
+
+.launch-animatic-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  user-select: none;
+  -webkit-user-select: none;
+  outline: none;
+}
+
+/* Unified backdrop shell: stays 100% opaque throughout Beats 1-6 so the live
+ * app underneath can never bleed through during Light -> Dark transitions.
+ * Only this shell fades out during Beat 7.
+ */
+.launch-animatic-backdrop-shell {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-color: #f7f8fb;
+  will-change: opacity;
+}
+
+.launch-animatic-backdrop-light,
+.launch-animatic-backdrop-dark {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.launch-animatic-backdrop-light {
+  background-color: #f7f8fb;
+}
+
+.launch-animatic-backdrop-dark {
+  background-color: #10141d;
+  will-change: opacity;
+}
+
+/* Locked to exact 960:560 aspect ratio across all viewport shapes so the SVG
+ * stage and proportional HTML wordmark overlay share 1:1 coordinates everywhere.
+ */
+.launch-animatic-stage-frame {
+  position: relative;
+  width: min(92vw, 960px, calc(86vh * 960 / 560));
+  aspect-ratio: 960 / 560;
+  container-type: inline-size;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  will-change: transform, opacity;
+}
+
+.launch-animatic-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+  overflow: visible;
+}
+
+/* Proportional Plus Jakarta Sans Variable wordmark overlay aligned to the
+ * exact optical center (x=480) and baseline (y=392) of the 960x560 SVG stage.
+ */
+.launch-animatic-wordmark-html {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 63.125%;
+  display: flex;
+  justify-content: center;
+  align-items: baseline;
+  pointer-events: none;
+  will-change: transform, opacity;
+}
+
+.launch-animatic-wordmark-text {
+  display: inline-block;
+  font-family: var(--font-sans);
+  font-weight: 600;
+  font-size: 46px;
+  font-size: 4.791667cqw;
+  line-height: 1;
+  letter-spacing: -0.024em;
+  font-kerning: normal;
+  white-space: nowrap;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+.launch-animatic-wordmark-letter {
+  display: inline-block;
+  will-change: transform, opacity, filter;
+}
+
+.launch-animatic-flight-proxy {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 51;
+  pointer-events: none;
+  transform-origin: 0 0;
+  will-change: transform, opacity;
+}
+
+.launch-animatic-boot-status {
+  position: fixed;
+  left: 50%;
+  bottom: clamp(44px, 11vh, 96px);
+  transform: translateX(-50%);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  letter-spacing: 0.01em;
+  pointer-events: none;
+  transition:
+    opacity 200ms cubic-bezier(0.22, 1, 0.36, 1),
+    color 200ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.launch-animatic-skip-hint {
+  position: fixed;
+  right: 20px;
+  bottom: 16px;
+  font-family: var(--font-sans);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: -0.005em;
+  pointer-events: none;
+  transition:
+    opacity 240ms cubic-bezier(0.22, 1, 0.36, 1),
+    color 240ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Hide underlying target brand badge cleanly while Beat 7 flight proxy is airborne */
+[data-launch-flight-pending="true"] [data-launch-brand-target] {
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .launch-animatic-boot-status,
+  .launch-animatic-skip-hint {
+    transition-duration: 0.01ms;
+  }
+}

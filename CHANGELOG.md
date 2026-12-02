@@ -1,0 +1,48 @@
+# Changelog
+
+All notable changes to **Locker** will be documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [0.1.0] - 2026-12-02
+
+Initial open-source release of **Locker** — a lightweight, local-first desktop workspace and academic archive built with Tauri v2 (Rust) and React 19 + TypeScript + Tailwind CSS v4.
+
+### Added
+
+- **Zero-IT Multi-Account Canvas Login:**
+  - Isolated incognito native WebView SSO login supporting Duo, Okta, Shibboleth, Entra ID, and Google institutional flows without IT admin approval.
+  - Canvas Personal Access Token (PAT) fallback authentication.
+  - Multi-account management for connecting multiple institutions side-by-side, with `{institution}` vault layout token support.
+- **Strictly Read-Only Canvas Sync & 4-Tier + 2-Hop Deep Link Harvester:**
+  - `GET`/`HEAD`-only Canvas client with ETag / `If-Modified-Since` conditional revalidation, rate-limit header awareness, and automatic recovery of HTML-embedded Canvas files when the Files tab returns HTTP `403`.
+  - Archives active and concluded courses, syllabi, modules, pages, files, assignments, student submissions, rubrics, instructor feedback, announcements, and discussions.
+  - 4-tier external link pipeline (Canvas internal, downloadable external documents/PDFs/arXiv, offline readable web articles via readability + localized images, and honest Tier 4 bookmarks for paywalled/gated/streaming resources without bypassing paywalls or DRM) plus bounded 2-hop same-host/same-prefix course-website PDF harvesting.
+  - Manual local file attachment to bookmarked readings and offline submissions.
+- **Read-Only Gradescope Connector:**
+  - Isolated WebView SSO sign-in with polite `450–700 ms` request pacing and cross-origin S3 credential stripping.
+  - Automatic and manual course & assignment matching to Canvas courses.
+  - Archives original and graded annotated PDFs, structured rubric breakdowns, regrade requests, and programming autograder outputs directly into **My Work** and SQLite FTS5.
+- **Portable Dual-Layer Local Vault (Zero Lock-In):**
+  - Stores clean Markdown with YAML frontmatter alongside original PDFs, slides, code, and submissions in human-readable folders indexed by `.locker/locker.db` (SQLite + WAL + FTS5).
+  - Customizable folder layout presets (`term_course_category`, `course_module`, `term_course_flat`, and custom templates) with live tree preview and atomic, non-destructive vault reorganization without re-downloading.
+- **Calm Study Workspace & Inline Readers:**
+  - Home Dashboard ("Your Vault") separating Active Courses folios from the Past Courses ledger with term display normalization.
+  - Unified Course Hub, side-by-side **My Work** portfolio (Assignment Prompt ↔ Submission, Rubric & Feedback), and Referenced Readings Tray.
+  - Inline viewers for PDFs (`pdf.js` with `isEvalSupported: false`), Clean Reader / Original HTML snapshots, syntax-highlighted code, CSV/TSV tables, Jupyter `.ipynb` notebooks, and media files.
+  - Instant full-text search (`⌘K` / `Ctrl+K`) indexing PDF, DOCX, PPTX, Markdown, HTML, code, `.ipynb`, posts, and submissions.
+  - Light ("Gallery Paper"), Dark ("Midnight Library"), and System themes, 4 accent presets (`Cobalt Ink`, `Iris Violet`, `Botanical Pine`, `Graphite Ink`), and an optional skippable Launch Animatic.
+- **Background Auto-Sync & Course Discovery:**
+  - Configurable cadence (`Off`, `On launch`, `Every 6 hours`, `Every 12 hours`, `Daily`), per-course sync policies (`auto`, `always`, `manual`), and automatic new-course discovery notifications.
+- **Export to Gemini Notebook (Smart Bundler & Dual Delivery):**
+  - Pure-Rust 3-tier Smart Bundler with 5-bucket content recipes (Course materials, Assignments & rubrics, Class Q&A, My work, Code & notebooks), `lopdf` module PDF merging, Split-into-2 balancing, and plan-tier source caps (`Free: 50`, `Plus: 100`, `Pro: 300`, `Ultra: 500`).
+  - Dual delivery: zero-auth **Local Notebook Pack** export (works immediately on every build and school/Workspace account) and **Direct Google OAuth 2.0 + PKCE** upload, incremental SHA-256 delta append, scope expansion, and remote notebook rename for personal `@gmail.com` accounts (with optional Bring-Your-Own Desktop OAuth client override).
+- **Demo Mode & Cross-Platform Support:**
+  - One-click **Explore Demo Vault** on first launch plus `--demo` / `LOCKER_DEMO=1` flags seeding realistic Pacific Tech University sample courses, formatted PDFs, Gradescope submissions, CSV data, and FTS5 search.
+  - Native macOS, Windows, and Linux builds with OS-adaptive file manager labels, keyboard shortcut badges, and custom protocol origin handling (`locker-asset://localhost` and `http://locker-asset.localhost`).
+- **Security Hardening & Open-Source Governance:**
+  - Envelope-encrypted credential storage (`XChaCha20-Poly1305` + OS Keychain under `io.github.dedding5351.locker`), sandboxed `locker-asset` protocol isolated to the `"main"` WebView, SSRF + DNS-rebinding guards, executable open-in-default-app denylist, and ZIP XML decompression caps.
+  - Cross-platform GitHub Actions CI, multi-platform release packaging workflow with `SHA256SUMS.txt`, Dependabot, issue/PR templates, `SECURITY.md`, `CODE_OF_CONDUCT.md`, `THIRD_PARTY_NOTICES.md`, and public `docs/` guides.
+
+[0.1.0]: https://github.com/dedding5351/locker/releases/tag/v0.1.0

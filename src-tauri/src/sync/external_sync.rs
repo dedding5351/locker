@@ -152,7 +152,7 @@ pub async fn run_external_sync(
     .await
     {
         Ok(res) => Ok(res),
-        Err((err, _partial)) => Err(err),
+        Err(boxed) => Err(boxed.0),
     }
 }
 
@@ -166,7 +166,7 @@ pub async fn run_external_sync_with_control(
     run_id: Option<String>,
     cancel_token: CancellationToken,
     progress: Option<&dyn ExternalSyncProgressCallback>,
-) -> Result<ExternalSyncResult, (LockerError, ExternalSyncResult)> {
+) -> Result<ExternalSyncResult, Box<(LockerError, ExternalSyncResult)>> {
     let mut result = ExternalSyncResult {
         run_id: Some(run_id.unwrap_or_else(|| Uuid::new_v4().to_string())),
         ..Default::default()
@@ -174,23 +174,23 @@ pub async fn run_external_sync_with_control(
 
     let all_accounts = match db.list_external_accounts() {
         Ok(a) => a,
-        Err(err) => return Err((err, result)),
+        Err(err) => return Err(Box::new((err, result))),
     };
     let target_accounts: Vec<ExternalAccount> = if let Some(ref target_id) = options.account_id {
         let Some(acct) = all_accounts.into_iter().find(|a| a.id == *target_id) else {
-            return Err((
+            return Err(Box::new((
                 LockerError::invalid_input(format!("External account `{target_id}` not found")),
                 result,
-            ));
+            )));
         };
         if acct.is_disconnected {
-            return Err((
+            return Err(Box::new((
                 LockerError::auth_required(format!(
                     "{} is disconnected. Reconnect it in Settings before syncing.",
                     acct.display_name
                 )),
                 result,
-            ));
+            )));
         }
         vec![acct]
     } else {
@@ -202,11 +202,11 @@ pub async fn run_external_sync_with_control(
 
     let settings = match db.get_vault_settings() {
         Ok(s) => s,
-        Err(err) => return Err((err, result)),
+        Err(err) => return Err(Box::new((err, result))),
     };
     let owners = match db.list_course_root_owners() {
         Ok(o) => o,
-        Err(err) => return Err((err, result)),
+        Err(err) => return Err(Box::new((err, result))),
     };
     let disambiguators = compute_course_disambiguators(
         &owners,
@@ -233,7 +233,7 @@ pub async fn run_external_sync_with_control(
 
     for account in &target_accounts {
         if let Err(err) = ctx.check_cancelled() {
-            return Err((err, result));
+            return Err(Box::new((err, result)));
         }
 
         let Some(platform) = ConnectorPlatform::from_str_opt(&account.platform) else {
@@ -255,7 +255,7 @@ pub async fn run_external_sync_with_control(
             let now_iso = Utc::now().to_rfc3339();
             for link in &enabled_links {
                 if let Err(err) = ctx.check_cancelled() {
-                    return Err((err, result));
+                    return Err(Box::new((err, result)));
                 }
                 let course_label = link_display_name(link);
                 ctx.emit_progress(
@@ -308,12 +308,12 @@ pub async fn run_external_sync_with_control(
                 result.accounts_synced += 1;
             }
             Err(err @ LockerError::Cancelled { .. }) => {
-                return Err((err, result));
+                return Err(Box::new((err, result)));
             }
             Err(err @ LockerError::AuthRequired { .. }) => {
                 let _ = db.set_external_account_session_expired(&account.id, true);
                 if single_account_mode {
-                    return Err((err, result));
+                    return Err(Box::new((err, result)));
                 }
                 ctx.push_warning(
                     &mut result,
@@ -325,7 +325,7 @@ pub async fn run_external_sync_with_control(
             }
             Err(err) => {
                 if single_account_mode {
-                    return Err((err, result));
+                    return Err(Box::new((err, result)));
                 }
                 ctx.push_warning(
                     &mut result,

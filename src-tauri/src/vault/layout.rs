@@ -650,7 +650,7 @@ pub fn compute_course_disambiguators(
         let inst_tag = if owner.institution_name.trim().is_empty() {
             format!(
                 "account-{}",
-                &owner.institution_id.chars().take(6).collect::<String>()
+                owner.institution_id.chars().take(6).collect::<String>()
             )
         } else {
             owner.institution_name.trim().to_string()

@@ -378,30 +378,32 @@ impl ExternalSyncManager {
                         )
                     }
                 }
-                Err((LockerError::Cancelled { .. }, partial)) => (
-                    SyncRunStatus::Cancelled,
-                    partial,
-                    None,
-                    "External sync cancelled".to_string(),
-                ),
-                Err((err @ LockerError::AuthRequired { .. }, partial)) => {
-                    let msg = err.to_string();
-                    (
-                        SyncRunStatus::PausedAuth,
+                Err(boxed) => match *boxed {
+                    (LockerError::Cancelled { .. }, partial) => (
+                        SyncRunStatus::Cancelled,
                         partial,
-                        Some(msg.clone()),
-                        format!("External sync paused — {msg}"),
-                    )
-                }
-                Err((err, partial)) => {
-                    let msg = err.to_string();
-                    (
-                        SyncRunStatus::Failed,
-                        partial,
-                        Some(msg.clone()),
-                        format!("External sync failed: {msg}"),
-                    )
-                }
+                        None,
+                        "External sync cancelled".to_string(),
+                    ),
+                    (err @ LockerError::AuthRequired { .. }, partial) => {
+                        let msg = err.to_string();
+                        (
+                            SyncRunStatus::PausedAuth,
+                            partial,
+                            Some(msg.clone()),
+                            format!("External sync paused — {msg}"),
+                        )
+                    }
+                    (err, partial) => {
+                        let msg = err.to_string();
+                        (
+                            SyncRunStatus::Failed,
+                            partial,
+                            Some(msg.clone()),
+                            format!("External sync failed: {msg}"),
+                        )
+                    }
+                },
             };
 
             let finished_at = Utc::now().to_rfc3339();

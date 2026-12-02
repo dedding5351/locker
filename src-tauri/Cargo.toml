@@ -7,7 +7,6 @@ license = "MIT"
 edition = "2021"
 rust-version = "1.90"
 repository = "https://github.com/dedding5351/locker"
-homepage = "https://github.com/dedding5351/locker"
 readme = "../README.md"
 keywords = ["canvas", "lms", "education", "archive", "tauri"]
 categories = ["education", "gui"]

@@ -389,7 +389,6 @@ mod tests {
     #[test]
     fn protocol_serves_valid_files_ranges_and_blocks_traversal_and_symlinks() {
         let vault = TempDir::new().expect("vault");
-        let outside = TempDir::new().expect("outside");
 
         let rel = "2025 Fall/CS 101/Notes #1 (Final).pdf";
         let payload: Vec<u8> = (0..100u8).collect();
@@ -508,6 +507,7 @@ mod tests {
         // 8. Symlink escape -> 403 Forbidden
         #[cfg(unix)]
         {
+            let outside = TempDir::new().expect("outside");
             let secret = outside.path().join("outside_secret.txt");
             fs::write(&secret, b"nope").unwrap();
             std::os::unix::fs::symlink(&secret, vault.path().join("symlink_escape.txt")).unwrap();

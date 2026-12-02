@@ -523,15 +523,15 @@ pub fn extract_html_references(
                             });
                         }
                     }
-                    CanvasLinkKind::Page { course_id, slug } => {
-                        if seen_pages.insert((course_id, slug.clone())) {
-                            refs.canvas_pages.push(EmbeddedCanvasPage {
-                                course_id,
-                                slug,
-                                raw_url: href.to_string(),
-                                anchor_text,
-                            });
-                        }
+                    CanvasLinkKind::Page { course_id, slug }
+                        if seen_pages.insert((course_id, slug.clone())) =>
+                    {
+                        refs.canvas_pages.push(EmbeddedCanvasPage {
+                            course_id,
+                            slug,
+                            raw_url: href.to_string(),
+                            anchor_text,
+                        });
                     }
                     _ => {}
                 }
@@ -948,15 +948,15 @@ fn collect_plain_text_links(
                                     });
                                 }
                             }
-                            CanvasLinkKind::Page { course_id, slug } => {
-                                if seen_pages.insert((course_id, slug.clone())) {
-                                    refs.canvas_pages.push(EmbeddedCanvasPage {
-                                        course_id,
-                                        slug,
-                                        raw_url,
-                                        anchor_text: None,
-                                    });
-                                }
+                            CanvasLinkKind::Page { course_id, slug }
+                                if seen_pages.insert((course_id, slug.clone())) =>
+                            {
+                                refs.canvas_pages.push(EmbeddedCanvasPage {
+                                    course_id,
+                                    slug,
+                                    raw_url,
+                                    anchor_text: None,
+                                });
                             }
                             _ => {}
                         }

@@ -847,7 +847,8 @@ fn extract_embedded_term_from_segment(segment: &str) -> Option<ParsedTerm> {
         let season = season_from_word(&c[1])?;
         let year = if let Some(y4) = c.get(2) {
             y4.as_str().parse::<i32>().ok()?
-        } else if let Some(y2) = c.get(3) {
+        } else {
+            let y2 = c.get(3)?;
             // Require explicit apostrophe or 4-digit year unless separated; guard against course numbers
             let full = c.get(0)?.as_str();
             if full.contains('\'') || full.contains('’') {
@@ -855,8 +856,6 @@ fn extract_embedded_term_from_segment(segment: &str) -> Option<ParsedTerm> {
             } else {
                 return None;
             }
-        } else {
-            return None;
         };
         return make_parsed_term(year, season, ParsedTermSource::Explicit);
     }

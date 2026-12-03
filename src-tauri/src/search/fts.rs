@@ -1633,6 +1633,8 @@ mod tests {
             upsert_search_document(&db, &doc).unwrap();
         }
 
+        let expected_prefix = format!("{}/", crate::db::LOCKER_ASSET_ORIGIN);
+
         // 1. attachment:<att_id>
         let h_att = &search_query(&db, "unique_native_attachment_token_alpha", None)
             .unwrap()
@@ -1644,7 +1646,7 @@ mod tests {
             .asset_url
             .as_deref()
             .unwrap_or("")
-            .starts_with("locker-asset://localhost/"));
+            .starts_with(&expected_prefix));
 
         // 2. comment_attachment:<sca_id>
         let h_catt = &search_query(&db, "unique_comment_attachment_token_beta", None)
@@ -1657,7 +1659,7 @@ mod tests {
             .asset_url
             .as_deref()
             .unwrap_or("")
-            .starts_with("locker-asset://localhost/"));
+            .starts_with(&expected_prefix));
 
         // 3. external_submission_file:<file_id> (linked to Canvas assignment)
         let h_ef = &search_query(&db, "unique_ext_file_linked_token_gamma", None)
@@ -1673,7 +1675,7 @@ mod tests {
             .asset_url
             .as_deref()
             .unwrap_or("")
-            .starts_with("locker-asset://localhost/"));
+            .starts_with(&expected_prefix));
 
         // 4. external_submission_file:<file_id> (unmatched assignment_id = None)
         let h_ef_un = &search_query(&db, "unique_ext_file_unmatched_token_delta", None)
@@ -1689,7 +1691,7 @@ mod tests {
             .asset_url
             .as_deref()
             .unwrap_or("")
-            .starts_with("locker-asset://localhost/"));
+            .starts_with(&expected_prefix));
 
         // 5. external_submission_feedback:<sub_id>
         let h_fb = &search_query(&db, "unique_ext_feedback_token_epsilon", None)
@@ -1705,7 +1707,7 @@ mod tests {
             .asset_url
             .as_deref()
             .unwrap_or("")
-            .starts_with("locker-asset://localhost/"));
+            .starts_with(&expected_prefix));
 
         // 6. numeric submission id -> resolves target_assignment_id cleanly
         let h_num = &search_query(&db, "unique_numeric_submission_token_zeta", None)

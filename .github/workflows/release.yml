@@ -123,7 +123,7 @@ jobs:
 
       - name: Upload workflow build artifacts (dry-run / verification)
         if: github.event_name == 'workflow_dispatch'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: locker-${{ matrix.rust_target }}
           path: |

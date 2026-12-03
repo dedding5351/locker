@@ -452,12 +452,7 @@ fn check_gradescope_auth_and_limits(
         return Err(Box::new(build_expiry_response(expiry_mode)));
     }
 
-    let prev = state.remaining_rate_limit_bursts.fetch_update(
-        Ordering::SeqCst,
-        Ordering::SeqCst,
-        |curr| if curr > 0 { Some(curr - 1) } else { None },
-    );
-    if prev.is_ok() {
+    if decrement_if_nonzero(&state.remaining_rate_limit_bursts) {
         return Err(Box::new(
             (
                 StatusCode::TOO_MANY_REQUESTS,
@@ -475,6 +470,19 @@ fn check_gradescope_auth_and_limits(
         .authenticated_gradescope_requests
         .fetch_add(1, Ordering::SeqCst);
     Ok(())
+}
+
+fn decrement_if_nonzero(counter: &AtomicUsize) -> bool {
+    let mut curr = counter.load(Ordering::SeqCst);
+    loop {
+        if curr == 0 {
+            return false;
+        }
+        match counter.compare_exchange_weak(curr, curr - 1, Ordering::SeqCst, Ordering::SeqCst) {
+            Ok(_) => return true,
+            Err(next) => curr = next,
+        }
+    }
 }
 
 fn has_valid_cookies(headers: &HeaderMap, expected_session: &str, expected_signed: &str) -> bool {

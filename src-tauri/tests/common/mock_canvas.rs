@@ -685,12 +685,7 @@ fn check_canvas_auth_and_limits(
     }
 
     // Simulate transient rate-limit burst if configured.
-    let prev = state.remaining_rate_limit_bursts.fetch_update(
-        Ordering::SeqCst,
-        Ordering::SeqCst,
-        |curr| if curr > 0 { Some(curr - 1) } else { None },
-    );
-    if prev.is_ok() {
+    if decrement_if_nonzero(&state.remaining_rate_limit_bursts) {
         return Err(Box::new(build_rate_limit_response(
             rate_limit_mode,
             remaining,
@@ -701,6 +696,19 @@ fn check_canvas_auth_and_limits(
         .authenticated_canvas_requests
         .fetch_add(1, Ordering::SeqCst);
     Ok((auth_kind.unwrap(), remaining))
+}
+
+fn decrement_if_nonzero(counter: &AtomicUsize) -> bool {
+    let mut curr = counter.load(Ordering::SeqCst);
+    loop {
+        if curr == 0 {
+            return false;
+        }
+        match counter.compare_exchange_weak(curr, curr - 1, Ordering::SeqCst, Ordering::SeqCst) {
+            Ok(_) => return true,
+            Err(next) => curr = next,
+        }
+    }
 }
 
 fn detect_auth_kind(
@@ -1408,7 +1416,7 @@ async fn canvas_list_tabs(
                 "id": "home",
                 "label": "Home",
                 "type": "internal",
-                "html_url": format!("/courses/101"),
+                "html_url": "/courses/101",
                 "position": 1,
                 "hidden": false
             },

@@ -430,6 +430,19 @@ async fn handle_patch_notebook(
         .into_response()
 }
 
+fn decrement_if_nonzero(counter: &AtomicUsize) -> bool {
+    let mut curr = counter.load(Ordering::SeqCst);
+    loop {
+        if curr == 0 {
+            return false;
+        }
+        match counter.compare_exchange_weak(curr, curr - 1, Ordering::SeqCst, Ordering::SeqCst) {
+            Ok(_) => return true,
+            Err(next) => curr = next,
+        }
+    }
+}
+
 async fn handle_create_notebook(
     State(state): State<Arc<MockGoogleState>>,
     headers: HeaderMap,
@@ -437,17 +450,7 @@ async fn handle_create_notebook(
 ) -> Response {
     record_api_request(&state, "POST", "/v1/notebooks".to_string(), &headers, &body);
 
-    if state
-        .remaining_401_creates
-        .fetch_update(Ordering::SeqCst, Ordering::SeqCst, |v| {
-            if v > 0 {
-                Some(v - 1)
-            } else {
-                None
-            }
-        })
-        .is_ok()
-    {
+    if decrement_if_nonzero(&state.remaining_401_creates) {
         return (
             StatusCode::UNAUTHORIZED,
             Json(json!({ "error": { "code": 401, "status": "UNAUTHENTICATED", "message": "Token expired" } })),
@@ -493,17 +496,7 @@ async fn handle_create_notebook(
 }
 
 async fn maybe_trigger_429_or_pause(state: &MockGoogleState) -> Option<Response> {
-    if state
-        .remaining_429_uploads
-        .fetch_update(Ordering::SeqCst, Ordering::SeqCst, |v| {
-            if v > 0 {
-                Some(v - 1)
-            } else {
-                None
-            }
-        })
-        .is_ok()
-    {
+    if decrement_if_nonzero(&state.remaining_429_uploads) {
         return Some(
             (
                 StatusCode::TOO_MANY_REQUESTS,

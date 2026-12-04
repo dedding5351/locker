@@ -13,7 +13,7 @@ export type CourseTab =
   "overview" | "modules" | "readings" | "my_work" | "posts";
 
 export type SettingsTab =
-  "accounts" | "integrations" | "vault" | "sync" | "appearance";
+  "accounts" | "integrations" | "vault" | "sync" | "appearance" | "updates";
 
 export type AccentPreset = "cobalt" | "indigo" | "forest" | "slate";
 

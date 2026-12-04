@@ -1,5 +1,6 @@
 import {
   GEMINI_TIER_SOURCE_CAPS,
+  type AppBuildInfo,
   type AssignmentDetail,
   type AssignmentWithSubmissionSummary,
   type AuthStatus,
@@ -75,10 +76,12 @@ import {
   type SyncStartResult,
   type SyncStateSnapshot,
   type TextFileContent,
+  type UpdateCheckResult,
   type VaultSettings,
   type VaultSettingsPatch,
 } from "./types";
 import { extractDomain, getFileExtension } from "./aurora";
+import { detectHostPlatform } from "./platform";
 import { parseTerm } from "./term";
 import { PRESET_TEMPLATES } from "./vault-presets";
 
@@ -301,6 +304,46 @@ interface DemoState {
     }
   >;
   notebookExportState: NotebookExportRunSnapshot;
+  appBuildInfo: AppBuildInfo;
+  demoUpdateOverride: UpdateCheckResult | null;
+}
+
+function createDefaultDemoAppBuildInfo(): AppBuildInfo {
+  const host = detectHostPlatform();
+  const platformMeta =
+    host === "windows"
+      ? {
+          os: "windows",
+          arch: "x86_64",
+          platformKey: "windows-x86_64",
+          platformLabel: "Windows (x64)",
+        }
+      : host === "linux"
+        ? {
+            os: "linux",
+            arch: "x86_64",
+            platformKey: "linux-x86_64",
+            platformLabel: "Linux (x64)",
+          }
+        : {
+            os: "macos",
+            arch: "aarch64",
+            platformKey: "darwin-aarch64",
+            platformLabel: "macOS (Apple Silicon)",
+          };
+
+  return {
+    version: "0.1.0",
+    ...platformMeta,
+    isDebug: false,
+    releasesUrl: "https://github.com/dedding5351/locker/releases",
+    changelogUrl:
+      "https://github.com/dedding5351/locker/blob/main/CHANGELOG.md",
+    securityPolicyUrl:
+      "https://github.com/dedding5351/locker/blob/main/SECURITY.md",
+    noticesUrl:
+      "https://github.com/dedding5351/locker/blob/main/THIRD_PARTY_NOTICES.md",
+  };
 }
 
 function createEmptyNotebookExportSnapshot(): NotebookExportRunSnapshot {
@@ -2370,6 +2413,11 @@ Passed 3/4 automated suites (95/100 total automated + manual score).`;
       autoSyncCadence: "daily",
       autoSyncIncludeExternal: true,
       autoDiscoverCourses: "notify",
+      autoCheckUpdates: true,
+      skippedUpdateVersion: null,
+      updateSnoozedUntil: null,
+      lastUpdateCheckAt: null,
+      lastSeenAppVersion: null,
     },
     seeded: false,
     courses,
@@ -2553,6 +2601,8 @@ Passed 3/4 automated suites (95/100 total automated + manual score).`;
       },
     },
     notebookExportState: createEmptyNotebookExportSnapshot(),
+    appBuildInfo: createDefaultDemoAppBuildInfo(),
+    demoUpdateOverride: null,
   };
 }
 
@@ -6919,6 +6969,118 @@ export const demoProvider = {
     return {
       notebook: { ...found },
       remoteUpdated,
+    };
+  },
+
+  // --- App Info & Release Updates (100% local / zero network in demo mode) ---
+  setDemoAppBuildInfo(patch: Partial<AppBuildInfo>): void {
+    state.appBuildInfo = {
+      ...state.appBuildInfo,
+      ...patch,
+    };
+  },
+
+  setDemoUpdateCheckResult(result: UpdateCheckResult | null): void {
+    state.demoUpdateOverride = result
+      ? {
+          ...result,
+          release: result.release
+            ? {
+                ...result.release,
+                recommendedAsset: result.release.recommendedAsset
+                  ? { ...result.release.recommendedAsset }
+                  : null,
+                alternateAssets: result.release.alternateAssets.map((a) => ({
+                  ...a,
+                })),
+              }
+            : null,
+        }
+      : null;
+  },
+
+  appGetInfo(): AppBuildInfo {
+    return { ...state.appBuildInfo };
+  },
+
+  appCheckForUpdates(force = false): UpdateCheckResult {
+    const currentVersion = state.appBuildInfo.version;
+    const autoEnabled = state.settings.autoCheckUpdates !== false;
+    const lastCheckedAt = state.settings.lastUpdateCheckAt ?? null;
+
+    if (!force) {
+      if (!autoEnabled) {
+        return {
+          status: "disabled",
+          currentVersion,
+          checkedAt: lastCheckedAt,
+          source: "none",
+          release: null,
+          error: null,
+        };
+      }
+      if (lastCheckedAt) {
+        const lastMs = Date.parse(lastCheckedAt);
+        if (Number.isFinite(lastMs) && Date.now() - lastMs < MS_PER_DAY) {
+          return {
+            status: "throttled",
+            currentVersion,
+            checkedAt: lastCheckedAt,
+            source: "none",
+            release: null,
+            error: null,
+          };
+        }
+      }
+    }
+
+    const checkedAt = new Date().toISOString();
+
+    if (state.demoUpdateOverride) {
+      const override = state.demoUpdateOverride;
+      const effectiveCheckedAt =
+        override.status === "update_available" ||
+        override.status === "up_to_date"
+          ? (override.checkedAt ?? checkedAt)
+          : (override.checkedAt ?? lastCheckedAt);
+      if (
+        override.status === "update_available" ||
+        override.status === "up_to_date"
+      ) {
+        state.settings = {
+          ...state.settings,
+          lastUpdateCheckAt: effectiveCheckedAt,
+        };
+      }
+      return {
+        ...override,
+        currentVersion: override.currentVersion || currentVersion,
+        checkedAt: effectiveCheckedAt,
+        release: override.release
+          ? {
+              ...override.release,
+              recommendedAsset: override.release.recommendedAsset
+                ? { ...override.release.recommendedAsset }
+                : null,
+              alternateAssets: override.release.alternateAssets.map((a) => ({
+                ...a,
+              })),
+            }
+          : null,
+      };
+    }
+
+    state.settings = {
+      ...state.settings,
+      lastUpdateCheckAt: checkedAt,
+    };
+    return {
+      status: "up_to_date",
+      currentVersion,
+      checkedAt,
+      source: "none",
+      release: null,
+      error: null,
     };
   },
 };

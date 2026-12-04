@@ -98,6 +98,10 @@ export const IPC_COMMANDS = {
   NOTEBOOK_REMOVE_COURSE_NOTEBOOK: "notebook_remove_course_notebook",
   NOTEBOOK_RENAME_COURSE_NOTEBOOK: "notebook_rename_course_notebook",
   NOTEBOOK_REVEAL_PACK_DIR: "notebook_reveal_pack_dir",
+
+  // App Info & Release Updates
+  APP_GET_INFO: "app_get_info",
+  APP_CHECK_FOR_UPDATES: "app_check_for_updates",
 } as const;
 
 export type IpcCommandName = (typeof IPC_COMMANDS)[keyof typeof IPC_COMMANDS];
@@ -226,6 +230,11 @@ export interface VaultSettings {
   autoSyncCadence?: AutoSyncCadence;
   autoSyncIncludeExternal?: boolean;
   autoDiscoverCourses?: AutoDiscoverMode;
+  autoCheckUpdates?: boolean;
+  skippedUpdateVersion?: string | null;
+  updateSnoozedUntil?: string | null;
+  lastUpdateCheckAt?: string | null;
+  lastSeenAppVersion?: string | null;
 }
 
 export type VaultSettingsPatch = Partial<VaultSettings>;
@@ -1410,4 +1419,59 @@ export interface NotebookExportFinishedEvent {
   failedSources: Array<{ displayName: string; reason: string }>;
   errorCode: string | null;
   errorMessage: string | null;
+}
+
+// ============================================================================
+// App Build Info & In-App Release Update Checking
+// ============================================================================
+
+export interface AppBuildInfo {
+  version: string;
+  os: string;
+  arch: string;
+  platformKey: string;
+  platformLabel: string;
+  isDebug: boolean;
+  releasesUrl: string;
+  changelogUrl: string;
+  securityPolicyUrl: string;
+  noticesUrl: string;
+}
+
+export type UpdateCheckStatus =
+  "update_available" | "up_to_date" | "throttled" | "disabled" | "error";
+
+export type UpdateCheckSource = "manifest" | "github_api" | "none";
+
+export interface ReleaseAssetOption {
+  id: string;
+  label: string;
+  format: string;
+  filename: string;
+  url: string;
+  sha256: string | null;
+  sizeBytes: number | null;
+  recommended: boolean;
+}
+
+export interface ReleaseInfo {
+  version: string;
+  tagName: string;
+  name: string;
+  publishedAt: string | null;
+  notes: string;
+  releaseUrl: string;
+  checksumsUrl: string | null;
+  recommendedAsset: ReleaseAssetOption | null;
+  alternateAssets: ReleaseAssetOption[];
+  isSigned: boolean;
+}
+
+export interface UpdateCheckResult {
+  status: UpdateCheckStatus;
+  currentVersion: string;
+  checkedAt: string | null;
+  source: UpdateCheckSource;
+  release: ReleaseInfo | null;
+  error: string | null;
 }

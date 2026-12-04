@@ -9,6 +9,7 @@ import { isMacOs } from "../../lib/platform";
 import { useNotebookStore } from "../../stores/notebook-store";
 import { useSyncStore } from "../../stores/sync-store";
 import { useUiStore } from "../../stores/ui-store";
+import { useUpdateStore } from "../../stores/update-store";
 import { LeftRail } from "./LeftRail";
 import { SplitInspector } from "./SplitInspector";
 import { WindowTitleBar } from "./WindowTitleBar";
@@ -25,6 +26,7 @@ import { AddCoursesDialog } from "../accounts/AddCoursesDialog";
 import { AddAccountDialog } from "../accounts/AddAccountDialog";
 import { ExternalCourseMappingDialog } from "../accounts/ExternalCourseMappingDialog";
 import { GeminiNotebookModal, NotebookExportProgressBar } from "../notebook";
+import { UpdateModal } from "../updates";
 import { Button, Dialog, DialogOverlay, DialogPortal } from "../ui";
 
 export function AppShell() {
@@ -116,7 +118,8 @@ export function AppShell() {
           ui.addCoursesModal.open ||
           ui.externalMappingModal.open ||
           ui.mobileNavOpen ||
-          useNotebookStore.getState().modalState.open
+          useNotebookStore.getState().modalState.open ||
+          useUpdateStore.getState().modalOpen
         ) {
           return;
         }
@@ -407,6 +410,7 @@ export function AppShell() {
       <GeminiNotebookModal />
       <NotebookExportProgressBar />
       <SessionExpiredModal />
+      <UpdateModal />
     </div>
   );
 }

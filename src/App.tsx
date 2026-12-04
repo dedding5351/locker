@@ -18,6 +18,7 @@ import { useSyncStore } from "./stores/sync-store";
 import { OnboardingWizard } from "./components/onboarding/OnboardingWizard";
 import { AppShell } from "./components/layout/AppShell";
 import { LaunchAnimatic } from "./components/launch";
+import { UpdateController } from "./components/updates";
 import { Skeleton, TooltipProvider } from "./components/ui";
 
 const THEME_PREFERENCE_STORAGE_KEY = "locker:theme";
@@ -334,6 +335,10 @@ export function App({ enableLaunchAnimation }: AppProps = {}) {
           onComplete={handleLaunchComplete}
         />
       )}
+      <UpdateController
+        settings={settings}
+        isLaunchAnimaticActive={showLaunchAnimatic}
+      />
       <Toaster
         position="bottom-right"
         theme={effectiveTheme}

@@ -5,6 +5,22 @@ All notable changes to **Locker** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.1.2] - 2026-12-04
+
+### Fixed
+
+- **macOS File-Descriptor Exhaustion & Binary Download Resilience:**
+  - Raised the Unix/macOS soft `RLIMIT_NOFILE` limit at startup (safely capped at the OS hard limit), trimmed eager SQLite `r2d2` idle connections (`max_size(8).min_idle(Some(2))`), disabled idle socket pooling (`pool_max_idle_per_host(0)`) on one-shot external CDN download clients (`CanvasClient` and `GradescopeClient`), and capped idle keep-alive pools on Canvas API and harvester clients — eliminating intermittent `EMFILE` (*"Too many open files"*) download failures during large multi-course syncs.
+  - Deferred temporary directory/file creation in `download_to_path` until after HTTP response headers succeed so failed requests never hold open file descriptors or touch disk.
+  - Added bounded exponential-backoff retries to Canvas file downloads for transient transport, DNS, timeout, and HTTP `502`–`504` errors, and separated DNS resolution errors from SSRF policy blocks.
+  - Preserved underlying OS and HTTP error details (`LockerError::display_with_details()`) in download failure messages and logs, and included anchor labels in embedded-file `403`/`404` warnings.
+- **Sync Center Warning Triage:**
+  - Separated expected informational course-tab fallback notes (such as disabled Pages or restricted Files tabs) from actionable download failures in `SyncDrawer`.
+- **PDF & Submission Attachment Failure Preview UI:**
+  - Exposed persisted `errorMessage` on `LibraryItem` and `SubmissionCommentAttachmentDto` and wired `downloadStatus`, `errorMessage`, and `courseId` into `PdfReader` across all inspector and inline preview entry points.
+  - Replaced the misleading browser/demo `locker-asset://` placeholder shown for undownloaded desktop PDFs with clear **Download failed** / **Not downloaded** / **Skipped** badges, the persisted download error message, and one-click **Retry Course Sync** / **Open Sync Center** actions.
+  - Surfaced **Download failed** / **Pending** / **Skipped** badges and inline error summaries on submitted files and instructor comment attachments in `AssignmentSubmissionSplit`.
+
 ## [0.1.1] - 2026-12-03
 
 ### Added
@@ -59,5 +75,6 @@ Initial open-source release of **Locker** — a lightweight, local-first desktop
   - Envelope-encrypted credential storage (`XChaCha20-Poly1305` + OS Keychain under `io.github.dedding5351.locker`), sandboxed `locker-asset` protocol isolated to the `"main"` WebView, SSRF + DNS-rebinding guards, executable open-in-default-app denylist, and ZIP XML decompression caps.
   - Cross-platform GitHub Actions CI, multi-platform release packaging workflow with `SHA256SUMS.txt`, Dependabot, issue/PR templates, `SECURITY.md`, `CODE_OF_CONDUCT.md`, `THIRD_PARTY_NOTICES.md`, and public `docs/` guides.
 
+[0.1.2]: https://github.com/dedding5351/locker/compare/v0.1.1...v0.1.2
 [0.1.1]: https://github.com/dedding5351/locker/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/dedding5351/locker/releases/tag/v0.1.0

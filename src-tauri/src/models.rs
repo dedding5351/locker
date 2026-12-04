@@ -225,6 +225,17 @@ fn default_true() -> bool {
     true
 }
 
+/// Deserializes a JSON field into `Option<Option<T>>` so `VaultSettingsPatch` can distinguish
+/// between an omitted key (`None` = leave unchanged), an explicit `null` (`Some(None)` = clear),
+/// and a value (`Some(Some(v))` = update).
+fn deserialize_double_option<'de, T, D>(deserializer: D) -> Result<Option<Option<T>>, D::Error>
+where
+    T: Deserialize<'de>,
+    D: serde::Deserializer<'de>,
+{
+    Deserialize::deserialize(deserializer).map(Some)
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct VaultSettings {
@@ -249,6 +260,16 @@ pub struct VaultSettings {
     pub auto_sync_include_external: bool,
     #[serde(default)]
     pub auto_discover_courses: AutoDiscoverMode,
+    #[serde(default = "default_true")]
+    pub auto_check_updates: bool,
+    #[serde(default)]
+    pub skipped_update_version: Option<String>,
+    #[serde(default)]
+    pub update_snoozed_until: Option<String>,
+    #[serde(default)]
+    pub last_update_check_at: Option<String>,
+    #[serde(default)]
+    pub last_seen_app_version: Option<String>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -269,6 +290,31 @@ pub struct VaultSettingsPatch {
     pub auto_sync_cadence: Option<AutoSyncCadence>,
     pub auto_sync_include_external: Option<bool>,
     pub auto_discover_courses: Option<AutoDiscoverMode>,
+    pub auto_check_updates: Option<bool>,
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "deserialize_double_option"
+    )]
+    pub skipped_update_version: Option<Option<String>>,
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "deserialize_double_option"
+    )]
+    pub update_snoozed_until: Option<Option<String>>,
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "deserialize_double_option"
+    )]
+    pub last_update_check_at: Option<Option<String>>,
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "deserialize_double_option"
+    )]
+    pub last_seen_app_version: Option<Option<String>>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -1976,5 +2022,142 @@ mod tests {
             serde_json::to_string(&legacy_12).unwrap(),
             r#""every_12_hours""#
         );
+    }
+
+    #[test]
+    fn update_preferences_migrate_patch_and_clear_through_json_and_sqlite() {
+        let vault = tempfile::TempDir::new().expect("temp vault");
+        let db = crate::db::Database::open(vault.path()).expect("open db");
+
+        // 1. Existing/fresh SQLite DB without update preference rows defaults safely.
+        let initial = db.get_vault_settings().expect("read initial settings");
+        assert!(initial.auto_check_updates);
+        assert_eq!(initial.skipped_update_version, None);
+        assert_eq!(initial.update_snoozed_until, None);
+        assert_eq!(initial.last_update_check_at, None);
+        assert_eq!(initial.last_seen_app_version, None);
+
+        // Legacy VaultSettings JSON lacking the 5 new keys deserializes with defaults.
+        let legacy_json = serde_json::json!({
+            "vaultRoot": "/tmp/legacy",
+            "layoutPreset": "term_course_category",
+            "layoutTemplate": "{term}/{course_code} - {course_name}/{category}",
+            "saveHtmlOnDisk": false,
+            "harvestExternalPdfs": true,
+            "harvestWebArticles": true,
+            "maxExternalFileMb": 100,
+            "theme": "system",
+            "onboardingCompleted": true
+        });
+        let legacy_parsed: VaultSettings =
+            serde_json::from_value(legacy_json).expect("deserialize legacy VaultSettings");
+        assert!(legacy_parsed.auto_check_updates);
+        assert_eq!(legacy_parsed.skipped_update_version, None);
+        assert_eq!(legacy_parsed.update_snoozed_until, None);
+        assert_eq!(legacy_parsed.last_update_check_at, None);
+        assert_eq!(legacy_parsed.last_seen_app_version, None);
+
+        // 2. Patch sets all 5 update preferences via camelCase JSON.
+        let set_patch: VaultSettingsPatch = serde_json::from_str(
+            r#"{
+                "autoCheckUpdates": false,
+                "skippedUpdateVersion": "0.2.0",
+                "updateSnoozedUntil": "2026-12-10T12:34:56.789Z",
+                "lastUpdateCheckAt": "2026-12-03T21:00:00Z",
+                "lastSeenAppVersion": "0.1.0"
+            }"#,
+        )
+        .expect("deserialize set patch");
+        assert_eq!(set_patch.auto_check_updates, Some(false));
+        assert_eq!(
+            set_patch.skipped_update_version,
+            Some(Some("0.2.0".to_string()))
+        );
+        assert_eq!(
+            set_patch.update_snoozed_until,
+            Some(Some("2026-12-10T12:34:56.789Z".to_string()))
+        );
+        assert_eq!(
+            set_patch.last_update_check_at,
+            Some(Some("2026-12-03T21:00:00Z".to_string()))
+        );
+        assert_eq!(
+            set_patch.last_seen_app_version,
+            Some(Some("0.1.0".to_string()))
+        );
+
+        let updated = db
+            .update_vault_settings(&set_patch)
+            .expect("persist set patch");
+        assert!(!updated.auto_check_updates);
+        assert_eq!(updated.skipped_update_version.as_deref(), Some("0.2.0"));
+        assert_eq!(
+            updated.update_snoozed_until.as_deref(),
+            Some("2026-12-10T12:34:56.789Z")
+        );
+        assert_eq!(
+            updated.last_update_check_at.as_deref(),
+            Some("2026-12-03T21:00:00Z")
+        );
+        assert_eq!(updated.last_seen_app_version.as_deref(), Some("0.1.0"));
+
+        // 3. Partial patch with omitted fields leaves all other update fields untouched.
+        let partial_patch: VaultSettingsPatch =
+            serde_json::from_str(r#"{"autoCheckUpdates": true}"#).expect("deserialize partial");
+        assert_eq!(partial_patch.skipped_update_version, None);
+        assert_eq!(partial_patch.update_snoozed_until, None);
+        assert_eq!(partial_patch.last_update_check_at, None);
+        assert_eq!(partial_patch.last_seen_app_version, None);
+
+        let after_partial = db
+            .update_vault_settings(&partial_patch)
+            .expect("persist partial patch");
+        assert!(after_partial.auto_check_updates);
+        assert_eq!(
+            after_partial.skipped_update_version.as_deref(),
+            Some("0.2.0")
+        );
+        assert_eq!(
+            after_partial.update_snoozed_until.as_deref(),
+            Some("2026-12-10T12:34:56.789Z")
+        );
+        assert_eq!(
+            after_partial.last_update_check_at.as_deref(),
+            Some("2026-12-03T21:00:00Z")
+        );
+        assert_eq!(
+            after_partial.last_seen_app_version.as_deref(),
+            Some("0.1.0")
+        );
+
+        // 4. Explicit JSON `null` clears only the targeted nullable fields while leaving omitted ones intact.
+        let clear_patch: VaultSettingsPatch = serde_json::from_str(
+            r#"{
+                "skippedUpdateVersion": null,
+                "updateSnoozedUntil": null
+            }"#,
+        )
+        .expect("deserialize clear patch");
+        assert_eq!(clear_patch.skipped_update_version, Some(None));
+        assert_eq!(clear_patch.update_snoozed_until, Some(None));
+        assert_eq!(clear_patch.last_update_check_at, None);
+        assert_eq!(clear_patch.last_seen_app_version, None);
+
+        // Serialization round-trip preserves omitted (`None`) vs explicit clear (`Some(None)`).
+        let clear_round_trip: VaultSettingsPatch =
+            serde_json::from_str(&serde_json::to_string(&clear_patch).unwrap())
+                .expect("round-trip clear patch");
+        assert_eq!(clear_round_trip, clear_patch);
+
+        let after_clear = db
+            .update_vault_settings(&clear_patch)
+            .expect("persist clear patch");
+        assert_eq!(after_clear.skipped_update_version, None);
+        assert_eq!(after_clear.update_snoozed_until, None);
+        assert_eq!(
+            after_clear.last_update_check_at.as_deref(),
+            Some("2026-12-03T21:00:00Z")
+        );
+        assert_eq!(after_clear.last_seen_app_version.as_deref(), Some("0.1.0"));
     }
 }

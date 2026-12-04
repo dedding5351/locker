@@ -24,6 +24,7 @@ describe("CommandPalette (Cmd+K) search, grouping, sanitization & keyboard navig
 
   it("finds text exclusively inside downloaded PDFs and opens on Enter", async () => {
     const user = userEvent.setup();
+    const searchSpy = vi.spyOn(ipc, "searchQuery");
     renderWithQueryClient(<CommandPalette />);
 
     const input = screen.getByLabelText("Search vault query");
@@ -32,11 +33,21 @@ describe("CommandPalette (Cmd+K) search, grouping, sanitization & keyboard navig
     await user.type(input, "scaled dot-product attention");
 
     const listbox = screen.getByRole("listbox", { name: "Search results" });
-    const pdfOptions = await within(listbox).findAllByRole("option");
-    expect(pdfOptions).toHaveLength(1);
-    expect(
-      within(listbox).getByText("Attention Is All You Need"),
-    ).toBeInTheDocument();
+    const pdfOptions = await waitFor(() => {
+      expect(searchSpy).toHaveBeenCalledWith(
+        "scaled dot-product attention",
+        expect.any(Object),
+      );
+      expect(
+        screen.getByTestId("command-palette-result-count"),
+      ).toBeInTheDocument();
+      const opts = within(listbox).getAllByRole("option");
+      expect(opts).toHaveLength(1);
+      expect(
+        within(listbox).getByText("Attention Is All You Need"),
+      ).toBeInTheDocument();
+      return opts;
+    });
     expect(within(listbox).getByText("PDFs & Files")).toBeInTheDocument();
     expect(pdfOptions[0]).toHaveAttribute("aria-selected", "true");
 
@@ -45,6 +56,13 @@ describe("CommandPalette (Cmd+K) search, grouping, sanitization & keyboard navig
     await user.type(input, "virtual memory");
 
     const multiOptions = await waitFor(() => {
+      expect(searchSpy).toHaveBeenCalledWith(
+        "virtual memory",
+        expect.any(Object),
+      );
+      expect(
+        screen.getByTestId("command-palette-result-count"),
+      ).toBeInTheDocument();
       const opts = within(listbox).getAllByRole("option");
       expect(opts.length).toBeGreaterThanOrEqual(2);
       return opts;
@@ -227,7 +245,7 @@ describe("CommandPalette (Cmd+K) search, grouping, sanitization & keyboard navig
       useUiStore.getState().setCommandPaletteOpen(true);
       const openCourseSpy = vi.spyOn(useUiStore.getState(), "openCourse");
 
-      vi.spyOn(ipc, "searchQuery").mockResolvedValue({
+      const searchSpy = vi.spyOn(ipc, "searchQuery").mockResolvedValue({
         query: "feedback",
         totalHits: 1,
         elapsedMs: 2,
@@ -239,7 +257,17 @@ describe("CommandPalette (Cmd+K) search, grouping, sanitization & keyboard navig
       await user.type(input, "feedback");
 
       const listbox = screen.getByRole("listbox", { name: "Search results" });
-      const option = await within(listbox).findByRole("option");
+      // Wait for the debounced full query to resolve and render its final option
+      // so clicking cannot race with an intermediate prefix-query refetch/unmount.
+      const option = await waitFor(() => {
+        expect(searchSpy).toHaveBeenCalledWith("feedback", expect.any(Object));
+        expect(
+          screen.getByTestId("command-palette-result-count"),
+        ).toBeInTheDocument();
+        const opt = within(listbox).getByRole("option");
+        expect(opt).toHaveTextContent(c.hit.title);
+        return opt;
+      });
       await user.click(option);
 
       await waitFor(() => {

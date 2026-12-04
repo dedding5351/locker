@@ -16,11 +16,12 @@ flowchart LR
         Vault["Vault Layout &<br/>Atomic Organizer"]
         DB["SQLite WAL + FTS5<br/>(.locker/locker.db)"]
         Bundler["Gemini Smart Bundler<br/>5-Bucket + lopdf Merge"]
+        Updater["Release Update Checker<br/>Cookie-less GET (latest.json)"]
     end
 
     FS[("Portable Local Vault<br/>Markdown + PDFs + Slides")]
     Keyring[("OS Credential Store<br/>io.github.dedding5351.locker")]
-    Ext["External Services<br/>Canvas · Gradescope · Google API"]
+    Ext["External Services<br/>Canvas · Gradescope · Google API · GitHub Releases"]
 
     UI <--> IPC
     UI --> Proto
@@ -37,6 +38,7 @@ flowchart LR
     Clients -->|GET / HEAD| Ext
     Harvest -->|GET / HEAD| Ext
     Bundler -->|User-initiated OAuth| Ext
+    Updater -->|Optional 24h GET| Ext
 ```
 
 ---
@@ -97,6 +99,7 @@ Credentials (Canvas SSO cookies, Canvas PATs, Gradescope cookies, Google OAuth r
   - **Windows:** Windows Credential Manager (`windows-native`) — storing only a 32-byte master key avoids Windows's 2,560-byte credential blob ceiling on large university SSO cookie jars.
   - **Linux:** FreeDesktop Secret Service (`sync-secret-service` via D-Bus, e.g. `gnome-keyring` or `kwallet`).
 - **Debug vs. release builds:** Release builds (`pnpm tauri build` and GitHub Releases installers) unconditionally use `OsKeyringBackend`. Under `#[cfg(debug_assertions)]` (`pnpm tauri dev`), Locker defaults to an isolated dev backend (`DevFileMasterKeyBackend` using `0600` `dev-master.key` + `credentials.dev.enc`) so ad-hoc recompiled binaries do not trigger repeated macOS Keychain ACL dialogs. Set `LOCKER_USE_OS_KEYCHAIN=1` to exercise the OS credential manager in dev mode.
+- **Unsigned macOS release updates:** Until Apple Developer ID signing is enabled, replacing `/Applications/Locker.app` with a newer unsigned release updates the app's ad-hoc code hash, so macOS Keychain prompts once to re-approve access to `io.github.dedding5351.locker` (**Always Allow**).
 
 ---
 
@@ -141,3 +144,14 @@ Locker's Gemini Notebook integration separates **offline content preparation** f
    - **Direct Google API:** Authenticates via system-browser Google Desktop OAuth 2.0 + PKCE (`S256`) on an ephemeral `127.0.0.1` loopback listener, uploads sources at bounded write pacing (`<= 19.3` writes/min with `429` retry handling), and supports SHA-256 incremental append, scope expansion, and remote `PATCH` rename.
 
 See [docs/gemini-notebook.md](./gemini-notebook.md) for full details.
+
+---
+
+## 6. Optional Release Update Checks (`src-tauri/src/updater.rs`)
+
+Locker includes optional, zero-telemetry release notifications designed for campus networks and strict origin isolation:
+
+- **Static manifest first, API fallback:** Tagged releases run `.github/scripts/generate-latest-manifest.mjs` in `.github/workflows/release.yml` to publish a static `latest.json` alongside `SHA256SUMS.txt`. The Rust backend queries `https://github.com/dedding5351/locker/releases/latest/download/latest.json` first (avoiding GitHub REST API IP rate limits behind shared campus Wi-Fi NATs) and falls back to `https://api.github.com/repos/dedding5351/locker/releases/latest` only if `latest.json` returns `404`.
+- **Isolated Rust HTTP client:** Update checks use a dedicated, cookie-less `reqwest` client (`rustls-tls`) in the Rust backend — never widening the WebView Content Security Policy, never sending institutional credentials, and never transmitting device IDs, vault metadata, or analytics.
+- **24-hour throttle & user control:** Automatic checks are enabled by default, throttled to at most once every 24 hours via `vault_settings.last_update_check_at`, and toggleable anytime in **Settings → About & Updates** (with manual checks, 7-day snooze, and per-version skip).
+- **No silent installs & strict URL validation:** Redirects and returned release/installer URLs are validated against trusted HTTPS GitHub release hosts (`github.com/dedding5351/locker/...`, `objects.githubusercontent.com`, `release-assets.githubusercontent.com`). Clicking download opens the verified link in the user's browser — Locker never auto-downloads or executes binaries.

@@ -14,7 +14,7 @@ A lightweight, local-first desktop workspace that archives your Canvas courses, 
 [![Tauri v2 + Rust](https://img.shields.io/badge/Tauri%20v2-Rust%20%2B%20React%2019-24C8DB.svg)](https://v2.tauri.app/)
 [![Platforms](https://img.shields.io/badge/Platforms-macOS%20%7C%20Windows%20%7C%20Linux-555555.svg)](#download-pre-built-binaries)
 
-[Download](#download-pre-built-binaries) · [Try Demo Mode](#try-demo-mode-in-10-seconds) · [Features](#feature-highlights) · [Canvas Setup](#connect-canvas) · [Gemini Notebook](#export-to-gemini-notebook) · [Security](#architecture--security-model) · [Contributing](#documentation--contributing)
+[Download](#download-pre-built-binaries) · [Updating](#updating-locker) · [Try Demo Mode](#try-demo-mode-in-10-seconds) · [Features](#feature-highlights) · [Canvas Setup](#connect-canvas) · [Gemini Notebook](#export-to-gemini-notebook) · [Security](#architecture--security-model) · [Contributing](#documentation--contributing)
 
 <br />
 
@@ -124,13 +124,14 @@ Download the latest installer for your operating system from [GitHub Releases](h
 | :--- | :--- | :--- |
 | **macOS** | Apple Silicon (`aarch64`) & Intel (`x86_64`) | `.dmg` |
 | **Windows** | `x86_64` (Windows 10 / 11) | `.msi` / `.exe` (NSIS) |
-| **Linux** | `x86_64` | `.AppImage` / `.deb` |
+| **Linux** | `x86_64` | `.AppImage` / `.deb` / `.rpm` |
 
-> **First-launch notes for `v0.1.0` unsigned binaries:**
-> - **macOS (Gatekeeper):** `v0.1.0` releases are not yet Apple-notarized. Drag `Locker.app` into `/Applications`, then clear the quarantine attribute once:
+> **First-launch notes for unsigned binaries:**
+> - **macOS (Gatekeeper):** Releases are not yet Apple-notarized. Drag `Locker.app` into `/Applications`, then clear the quarantine attribute once:
 >   ```bash
 >   xattr -cr /Applications/Locker.app
 >   ```
+>   *(Upgrading an existing install? See [Updating Locker](#updating-locker) for the expected one-time macOS Keychain prompt.)*
 > - **Windows (SmartScreen):** If Microsoft Defender SmartScreen shows *"Windows protected your PC"*, click **More info** → **Run anyway**.
 > - **Linux:** Make sure a FreeDesktop Secret Service daemon (`gnome-keyring` or `kwallet`) is running and unlocked for encrypted credential storage.
 
@@ -235,6 +236,68 @@ pnpm tauri build
 
 ---
 
+## Updating Locker
+
+Locker checks for new releases gently and never installs anything behind your back:
+
+- **Automatic checks (optional):** By default, Locker checks GitHub Releases at most **once every 24 hours** via a static release manifest (`latest.json`) with zero analytics, device IDs, or vault metadata sent. You can turn automatic checks off or trigger a manual check anytime in **Settings → About & Updates**.
+- **You stay in control:** When a new release is available, Locker lets you **View Update**, **Remind me later** (snooze for 7 days), or **Skip this version**. Locker **never** downloads or executes installers automatically.
+- **Your archive stays untouched:** Updating only replaces the Locker app binary. Your local vault folder (`~/Documents/Locker` or your custom location), `.locker/locker.db` search index, Markdown notes, PDFs, and encrypted credentials remain intact across updates.
+
+### Platform Steps (Unsigned Releases)
+
+Until Apple Developer ID and Windows Authenticode signing are enabled, follow these quick steps after downloading the latest installer from Locker's **Update Available** dialog or [GitHub Releases](https://github.com/dedding5351/locker/releases):
+
+#### macOS
+
+1. Quit Locker (`⌘Q`) and open the downloaded `.dmg` (`aarch64` for Apple Silicon Macs, `x64` for Intel Macs).
+2. Drag `Locker.app` into `/Applications` and choose **Replace**.
+3. **Gatekeeper:** Clear the quarantine attribute once in Terminal:
+   ```bash
+   xattr -cr /Applications/Locker.app
+   ```
+4. **One-time macOS Keychain prompt (expected):** On the first launch after updating an unsigned macOS build, macOS will display:
+   > *"Locker wants to use your confidential information stored in `io.github.dedding5351.locker` in your keychain."*
+
+   Click **Always Allow** (and enter your Mac login password if asked). Because unsigned releases use an ad-hoc signature that changes with each version, macOS Keychain simply asks you once to confirm that the updated app can read your existing master key.
+
+#### Windows
+
+1. Quit Locker and run the downloaded `.exe` (NSIS) or `.msi` installer to upgrade in place.
+2. **SmartScreen:** If Microsoft Defender SmartScreen shows *"Windows protected your PC"*, click **More info** → **Run anyway**.
+
+#### Linux
+
+- **AppImage:** Replace your previous `.AppImage` with the new download and make it executable:
+  ```bash
+  chmod +x Locker_*_amd64.AppImage
+  ```
+- **Debian / Ubuntu (`.deb`):**
+  ```bash
+  sudo apt install ./Locker_*_amd64.deb
+  ```
+- **Fedora / RPM (`.rpm`):**
+  ```bash
+  sudo dnf upgrade ./Locker-*.x86_64.rpm
+  ```
+
+#### Optional: Verify Download Integrity (`SHA256SUMS.txt`)
+
+Every GitHub Release includes `SHA256SUMS.txt` (and Locker's **Update Available** dialog shows the SHA-256 hash for your installer). To verify a downloaded installer locally:
+
+```bash
+# macOS
+shasum -a 256 Locker_*.dmg
+
+# Linux (with SHA256SUMS.txt in the same folder)
+sha256sum -c --ignore-missing SHA256SUMS.txt
+
+# Windows (PowerShell)
+Get-FileHash .\Locker_*_x64-setup.exe -Algorithm SHA256
+```
+
+---
+
 ## Keyboard Shortcuts
 
 | Shortcut (macOS) | Shortcut (Windows / Linux) | Action |
@@ -261,7 +324,7 @@ flowchart LR
 - **Envelope-encrypted credentials:** Session cookies, PATs, and OAuth tokens are stored outside your vault and SQLite database in `credentials.enc` (`XChaCha20-Poly1305` AEAD, `0600` atomic writes, `zeroize` memory scrubbing), sealed with a 32-byte master key in your OS credential store (`io.github.dedding5351.locker`).
 - **Strictly read-only institutional clients:** `CanvasClient` and `GradescopeClient` issue only `GET`/`HEAD` requests over `rustls-tls`, strip cookies/auth headers before cross-origin S3 or external redirects, and never attempt to bypass paywalls, CAPTCHAs, or DRM.
 - **Hardened local rendering:** `locker-asset://localhost` (macOS/Linux) and `http://locker-asset.localhost` (Windows) restrict access to the `"main"` WebView, block `.locker/locker.db*` and `.locker/tmp/*`, sandbox HTML/SVG snapshots (`ammonia` + `Content-Security-Policy: sandbox`), disable `pdf.js` `eval`, guard executable file launches, and cap Office XML ZIP decompression.
-- **Zero telemetry:** Locker sends zero analytics, crash reports, or tracking beacons.
+- **Zero telemetry & optional update checks:** Locker sends zero analytics, crash reports, or tracking beacons. Optional release update checks (enabled by default, throttled to at most once every 24 hours, and toggleable in **Settings → About & Updates**) run from the Rust backend over a cookie-less client against GitHub's static `latest.json` manifest — never sending device/vault data and never auto-installing binaries.
 
 Read the full details in [docs/architecture.md](./docs/architecture.md) and [SECURITY.md](./SECURITY.md).
 

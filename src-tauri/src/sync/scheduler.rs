@@ -766,6 +766,11 @@ mod tests {
             auto_sync_cadence: AutoSyncCadence::Daily,
             auto_sync_include_external: true,
             auto_discover_courses: AutoDiscoverMode::Notify,
+            auto_check_updates: true,
+            skipped_update_version: None,
+            update_snoozed_until: None,
+            last_update_check_at: None,
+            last_seen_app_version: None,
         };
 
         // Never synced before -> due immediately.

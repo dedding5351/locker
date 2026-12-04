@@ -12,6 +12,7 @@ import { openUrl } from "@tauri-apps/plugin-opener";
 import {
   IPC_COMMANDS,
   TAURI_EVENTS,
+  type AppBuildInfo,
   type AssignmentDetail,
   type AssignmentWithSubmissionSummary,
   type AuthStatus,
@@ -67,6 +68,7 @@ import {
   type TauriEventName,
   type TauriEventPayloadMap,
   type TextFileContent,
+  type UpdateCheckResult,
   type VaultSettings,
   type VaultSettingsPatch,
 } from "./types";
@@ -1095,5 +1097,22 @@ export const ipc = {
     if (isTauriRuntime()) {
       return invoke<void>(IPC_COMMANDS.NOTEBOOK_REVEAL_PACK_DIR, { packPath });
     }
+  },
+
+  // --- App Info & Release Updates ---
+  async appGetInfo(): Promise<AppBuildInfo> {
+    if (isTauriRuntime()) {
+      return invoke<AppBuildInfo>(IPC_COMMANDS.APP_GET_INFO);
+    }
+    return (await getDemoProvider()).appGetInfo();
+  },
+
+  async appCheckForUpdates(force?: boolean): Promise<UpdateCheckResult> {
+    if (isTauriRuntime()) {
+      return invoke<UpdateCheckResult>(IPC_COMMANDS.APP_CHECK_FOR_UPDATES, {
+        force: Boolean(force),
+      });
+    }
+    return (await getDemoProvider()).appCheckForUpdates(Boolean(force));
   },
 };

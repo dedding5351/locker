@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
+  ArrowDownCircle,
   BookOpen,
   Briefcase,
   ChevronDown,
@@ -13,6 +14,7 @@ import {
   Search,
   Settings,
   Sun,
+  X,
 } from "lucide-react";
 import { ipc } from "../../lib/ipc";
 import type { SessionState } from "../../lib/types";
@@ -34,6 +36,11 @@ import {
   type ActiveView,
 } from "../../stores/ui-store";
 import { getSidebarSyncBadge, useSyncStore } from "../../stores/sync-store";
+import {
+  isActionableUpdate,
+  normalizeVersionString,
+  useUpdateStore,
+} from "../../stores/update-store";
 import {
   Button,
   Collapsible,
@@ -111,8 +118,20 @@ export function LeftRail({
   const externalBannerDismissedRunId = useSyncStore(
     (s) => s.externalBannerDismissedRunId,
   );
+  const updateStatus = useUpdateStore((s) => s.status);
+  const updateRelease = useUpdateStore((s) => s.release);
+  const updateBannerDismissed = useUpdateStore(
+    (s) => s.bannerDismissedForSession,
+  );
+  const openUpdateModal = useUpdateStore((s) => s.openModal);
+  const dismissUpdateBanner = useUpdateStore((s) => s.dismissBannerForSession);
   const queryClient = useQueryClient();
   const [collapsedTerms, setCollapsedTerms] = useState<Set<string>>(new Set());
+
+  const { data: vaultSettings } = useQuery({
+    queryKey: ["vault-settings"],
+    queryFn: () => ipc.vaultGetSettings(),
+  });
 
   const { data: courses = [] } = useQuery({
     queryKey: ["courses"],
@@ -260,6 +279,16 @@ export function LeftRail({
   ];
 
   const institutionOptions = Array.from(institutionMeta.names.entries());
+  const hasActionableUpdate = isActionableUpdate(
+    updateStatus,
+    updateRelease,
+    vaultSettings?.skippedUpdateVersion,
+  );
+  const updateVersionLabel = updateRelease
+    ? (normalizeVersionString(updateRelease.version) ?? updateRelease.version)
+    : null;
+  const showUpdatePill =
+    hasActionableUpdate && !updateBannerDismissed && updateVersionLabel != null;
 
   return (
     <aside
@@ -596,6 +625,42 @@ export function LeftRail({
         </div>
       )}
 
+      {/* Ambient Update Available Pill */}
+      {showUpdatePill && (
+        <div className="px-2 pb-2 pt-1">
+          <div
+            data-testid="rail-update-pill"
+            className="w-full rounded-lg border border-border/80 bg-card/90 flex items-center gap-1 pr-1 transition-[background-color,border-color] duration-[var(--duration-fast)] ease-[var(--ease-out-quart)] hover:bg-card hover:border-[var(--border-strong)]"
+          >
+            <button
+              type="button"
+              onClick={() => {
+                openUpdateModal();
+                onNavigate?.();
+              }}
+              aria-label={`View available update v${updateVersionLabel}`}
+              className="flex-1 min-w-0 flex items-center gap-2 px-2.5 py-2 text-left text-xs font-medium text-foreground cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/30 rounded-l-lg"
+            >
+              <ArrowDownCircle
+                className="size-3.5 shrink-0 text-primary"
+                aria-hidden="true"
+              />
+              <span className="truncate tabular-nums">
+                Update · v{updateVersionLabel}
+              </span>
+            </button>
+            <button
+              type="button"
+              onClick={dismissUpdateBanner}
+              aria-label="Dismiss update indicator for this session"
+              className="inline-flex size-6 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:text-foreground hover:bg-[var(--surface-hover)] transition-colors duration-[var(--duration-fast)] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/30"
+            >
+              <X className="size-3" aria-hidden="true" />
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Settings + light/dark toggle */}
       <div className="p-2 border-t border-sidebar-border flex items-center gap-1">
         <button
@@ -612,6 +677,16 @@ export function LeftRail({
         >
           <Settings className="size-4 shrink-0" aria-hidden="true" />
           <span className="truncate">Vault &amp; Auth</span>
+          {hasActionableUpdate && (
+            <>
+              <span
+                aria-hidden="true"
+                data-testid="rail-settings-update-dot"
+                className="ml-auto size-1.5 rounded-full bg-primary shrink-0"
+              />
+              <span className="sr-only"> (update available)</span>
+            </>
+          )}
         </button>
 
         <Tooltip>

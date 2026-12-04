@@ -14,6 +14,7 @@ import {
   CheckCircle2,
   FolderOpen,
   FolderTree,
+  Info,
   Monitor,
   Moon,
   Palette,
@@ -48,6 +49,7 @@ import {
 } from "../../lib/term";
 import { cn } from "@/lib/utils";
 import { useSyncStore } from "../../stores/sync-store";
+import { isActionableUpdate, useUpdateStore } from "../../stores/update-store";
 import {
   useUiStore,
   type AccentPreset,
@@ -77,6 +79,7 @@ import { VaultLayoutTree } from "./VaultLayoutTree";
 import { CanvasAccountsSection } from "../accounts/CanvasAccountsSection";
 import { ExternalPlatformsSection } from "../accounts/ExternalPlatformsSection";
 import { GeminiNotebookSection } from "../accounts/GeminiNotebookSection";
+import { UpdatesSettingsSection } from "../updates";
 
 const PRESETS: Array<{ id: LayoutPreset; title: string; desc: string }> = [
   {
@@ -163,6 +166,7 @@ const SETTINGS_TABS: Array<{
   { id: "vault", label: "Vault & Layout", icon: FolderTree },
   { id: "sync", label: "Sync & Readings", icon: RefreshCw },
   { id: "appearance", label: "Appearance", icon: Palette },
+  { id: "updates", label: "About & Updates", icon: Info },
 ];
 
 export function SettingsView() {
@@ -182,6 +186,8 @@ export function SettingsView() {
   const triggerLaunchReplay = useUiStore((s) => s.triggerLaunchReplay);
   const autoStatus = useSyncStore((s) => s.autoStatus);
   const refreshAutoStatus = useSyncStore((s) => s.refreshAutoStatus);
+  const updateStatus = useUpdateStore((s) => s.status);
+  const updateRelease = useUpdateStore((s) => s.release);
   const rootRef = useRef<HTMLDivElement | null>(null);
 
   const { data: settings, isLoading: settingsLoading } = useQuery({
@@ -540,6 +546,11 @@ export function SettingsView() {
     settings != null &&
     (preset !== settings.layoutPreset ||
       (preset === "custom" && customTemplate !== settings.layoutTemplate));
+  const hasActionableUpdate = isActionableUpdate(
+    updateStatus,
+    updateRelease,
+    settings?.skippedUpdateVersion,
+  );
 
   function handleTabChange(next: SettingsTab) {
     setActiveTab(next);
@@ -579,6 +590,7 @@ export function SettingsView() {
             {SETTINGS_TABS.map((tab) => {
               const Icon = tab.icon;
               const showUnsavedDot = tab.id === "vault" && layoutChanged;
+              const showUpdateDot = tab.id === "updates" && hasActionableUpdate;
               return (
                 <TabsTrigger
                   key={tab.id}
@@ -598,6 +610,16 @@ export function SettingsView() {
                         className="size-1.5 rounded-full bg-[var(--status-warning)] shrink-0"
                       />
                       <span className="sr-only"> (unsaved changes)</span>
+                    </>
+                  )}
+                  {showUpdateDot && (
+                    <>
+                      <span
+                        aria-hidden="true"
+                        data-testid="settings-updates-tab-dot"
+                        className="size-1.5 rounded-full bg-primary shrink-0"
+                      />
+                      <span className="sr-only"> (update available)</span>
                     </>
                   )}
                 </TabsTrigger>
@@ -1473,6 +1495,11 @@ export function SettingsView() {
               </div>
             </div>
           </Card>
+        </TabsContent>
+
+        {/* Tab 6: About & Updates */}
+        <TabsContent value="updates" className="space-y-6">
+          <UpdatesSettingsSection />
         </TabsContent>
       </Tabs>
 

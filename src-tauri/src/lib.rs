@@ -10,6 +10,7 @@ pub mod models;
 pub mod notebook;
 pub mod search;
 pub mod sync;
+pub mod updater;
 pub mod vault;
 
 use std::fs;
@@ -708,6 +709,9 @@ pub fn run() {
             commands::notebook_cmds::notebook_remove_course_notebook,
             commands::notebook_cmds::notebook_rename_course_notebook,
             commands::notebook_cmds::notebook_reveal_pack_dir,
+            // App Info & Updates (2)
+            commands::update_cmds::app_get_info,
+            commands::update_cmds::app_check_for_updates,
         ])
         .run(tauri::generate_context!())
         .expect("error while running Locker Tauri application");
@@ -772,6 +776,11 @@ mod tests {
             auto_sync_cadence: crate::models::AutoSyncCadence::Daily,
             auto_sync_include_external: true,
             auto_discover_courses: crate::models::AutoDiscoverMode::Notify,
+            auto_check_updates: true,
+            skipped_update_version: Some("0.2.0".into()),
+            update_snoozed_until: Some("2026-12-10T00:00:00Z".into()),
+            last_update_check_at: Some("2026-12-03T21:00:00Z".into()),
+            last_seen_app_version: Some("0.1.0".into()),
         };
         let json = serde_json::to_value(&settings).expect("serialize VaultSettings");
         assert_eq!(json["vaultRoot"], "/tmp/locker");
@@ -779,6 +788,11 @@ mod tests {
         assert_eq!(json["harvestCourseSitePdfs"], true);
         assert_eq!(json["maxExternalFileMb"], 100);
         assert_eq!(json["termDisplayStyle"], "season_year");
+        assert_eq!(json["autoCheckUpdates"], true);
+        assert_eq!(json["skippedUpdateVersion"], "0.2.0");
+        assert_eq!(json["updateSnoozedUntil"], "2026-12-10T00:00:00Z");
+        assert_eq!(json["lastUpdateCheckAt"], "2026-12-03T21:00:00Z");
+        assert_eq!(json["lastSeenAppVersion"], "0.1.0");
         assert_eq!(
             serde_json::to_value(AuthMethod::SsoCookie).unwrap(),
             "sso_cookie"

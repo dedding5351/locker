@@ -2191,6 +2191,24 @@ impl Database {
                 .and_then(|v| serde_json::from_str::<AutoDiscoverMode>(v).ok())
                 .unwrap_or(AutoDiscoverMode::Notify);
 
+            let auto_check_updates = map
+                .get("auto_check_updates")
+                .and_then(|v| serde_json::from_str::<bool>(v).ok())
+                .unwrap_or(true);
+
+            let read_optional_string = |key: &str| -> Option<String> {
+                map.get(key)
+                    .and_then(|v| serde_json::from_str::<Option<String>>(v).ok())
+                    .flatten()
+                    .map(|s| s.trim().to_string())
+                    .filter(|s| !s.is_empty())
+            };
+
+            let skipped_update_version = read_optional_string("skipped_update_version");
+            let update_snoozed_until = read_optional_string("update_snoozed_until");
+            let last_update_check_at = read_optional_string("last_update_check_at");
+            let last_seen_app_version = read_optional_string("last_seen_app_version");
+
             Ok(VaultSettings {
                 vault_root,
                 layout_preset,
@@ -2207,6 +2225,11 @@ impl Database {
                 auto_sync_cadence,
                 auto_sync_include_external,
                 auto_discover_courses,
+                auto_check_updates,
+                skipped_update_version,
+                update_snoozed_until,
+                last_update_check_at,
+                last_seen_app_version,
             })
         })
     }
@@ -2223,6 +2246,18 @@ impl Database {
                          updated_at = excluded.updated_at",
                     params![key, value_json, now],
                 )?;
+                Ok(())
+            };
+
+            let put_opt_string = |key: &str, value: &Option<Option<String>>| -> LockerResult<()> {
+                if let Some(inner) = value {
+                    match inner.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+                        Some(trimmed) => put(key, serde_json::to_string(trimmed)?)?,
+                        None => {
+                            tx.execute("DELETE FROM vault_settings WHERE key = ?1", params![key])?;
+                        }
+                    }
+                }
                 Ok(())
             };
 
@@ -2277,6 +2312,13 @@ impl Database {
             if let Some(mode) = patch.auto_discover_courses {
                 put("auto_discover_courses", serde_json::to_string(&mode)?)?;
             }
+            if let Some(v) = patch.auto_check_updates {
+                put("auto_check_updates", serde_json::to_string(&v)?)?;
+            }
+            put_opt_string("skipped_update_version", &patch.skipped_update_version)?;
+            put_opt_string("update_snoozed_until", &patch.update_snoozed_until)?;
+            put_opt_string("last_update_check_at", &patch.last_update_check_at)?;
+            put_opt_string("last_seen_app_version", &patch.last_seen_app_version)?;
             Ok(())
         })?;
 

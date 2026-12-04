@@ -5,15 +5,17 @@ import { SettingsView } from "../components/settings/SettingsView";
 import { demoProvider, getDemoTimeContext } from "../lib/demo-provider";
 import { formatTermName } from "../lib/term";
 import { useUiStore } from "../stores/ui-store";
+import { useUpdateStore } from "../stores/update-store";
 import { renderWithQueryClient } from "./test-utils";
 
 describe("SettingsView categorized tabs & live Vault Reorganization dry-run modal", () => {
   beforeEach(() => {
     demoProvider.reset({ seeded: true });
     useUiStore.getState().reset();
+    useUpdateStore.getState().reset();
   });
 
-  it("organizes settings into 5 focused tabs so only the active category is rendered", async () => {
+  it("organizes settings into 6 focused tabs so only the active category is rendered", async () => {
     const user = userEvent.setup();
     renderWithQueryClient(<SettingsView />);
 
@@ -68,6 +70,12 @@ describe("SettingsView categorized tabs & live Vault Reorganization dry-run moda
     expect(
       screen.queryByTestId("settings-auto-sync-card"),
     ).not.toBeInTheDocument();
+
+    // Switch to About & Updates
+    await user.click(screen.getByRole("tab", { name: /About & Updates/i }));
+    expect(screen.getByTestId("settings-updates-card")).toBeInTheDocument();
+    expect(screen.getByTestId("settings-about-card")).toBeInTheDocument();
+    expect(screen.queryByText("Term display style")).not.toBeInTheDocument();
   });
 
   it("deep-links directly to a requested settings category via openSettings", async () => {

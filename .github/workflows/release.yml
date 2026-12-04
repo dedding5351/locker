@@ -109,14 +109,15 @@ jobs:
 
             See [CHANGELOG.md](https://github.com/dedding5351/locker/blob/main/CHANGELOG.md) for the full list of changes and `SHA256SUMS.txt` below to verify your download.
 
-            ### First-Launch Notes for Unsigned Binaries
-            - **macOS:** If Gatekeeper reports that Locker cannot be opened because the developer cannot be verified, move `Locker.app` to `/Applications` and run:
+            ### First-Launch & Updating Notes for Unsigned Binaries
+            - **macOS (Gatekeeper & Keychain):** If Gatekeeper reports that Locker cannot be opened because the developer cannot be verified, move `Locker.app` to `/Applications` and run:
               ```bash
               xattr -cr /Applications/Locker.app
               ```
+              When updating an unsigned macOS build, macOS Keychain will prompt once to re-approve access to `io.github.dedding5351.locker` — click **Always Allow**. Your local vault and files remain untouched.
             - **Windows:** If Microsoft Defender SmartScreen displays a warning, click **More info** -> **Run anyway**.
             - **Linux:** Ensure a FreeDesktop Secret Service daemon (`gnome-keyring` or `kwallet`) is running for encrypted credential storage.
-          # Keep tagged releases as draft until notices & SHA256SUMS.txt are reviewed and published.
+          # Keep tagged releases as draft until notices, SHA256SUMS.txt, and latest.json are reviewed and published.
           releaseDraft: true
           prerelease: false
           args: ${{ matrix.tauri_args }}
@@ -137,7 +138,7 @@ jobs:
           if-no-files-found: warn
 
   publish-notices-and-checksums:
-    name: Attach Notices & SHA256SUMS.txt
+    name: Attach Notices, Checksums & Update Manifest
     if: startsWith(github.ref, 'refs/tags/v')
     needs: [build-release]
     runs-on: ubuntu-latest
@@ -145,6 +146,11 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
 
       - name: Upload LICENSE and THIRD_PARTY_NOTICES.md to release
         env:
@@ -158,15 +164,26 @@ jobs:
         run: |
           mkdir -p release-assets
           gh release download "${{ github.ref_name }}" --dir release-assets --clobber
-          rm -f release-assets/SHA256SUMS.txt
+          rm -f release-assets/SHA256SUMS.txt release-assets/latest.json
           (
             cd release-assets
             LC_ALL=C sha256sum * > ../SHA256SUMS.txt
           )
           cat SHA256SUMS.txt
 
-      - name: Upload SHA256SUMS.txt to release
+      - name: Generate latest.json update manifest
+        run: |
+          node .github/scripts/generate-latest-manifest.mjs \
+            --tag "${{ github.ref_name }}" \
+            --repo "${{ github.repository }}" \
+            --assets-dir release-assets \
+            --checksums SHA256SUMS.txt \
+            --changelog CHANGELOG.md \
+            --output latest.json
+          cat latest.json
+
+      - name: Upload SHA256SUMS.txt and latest.json to release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          gh release upload "${{ github.ref_name }}" SHA256SUMS.txt --clobber
+          gh release upload "${{ github.ref_name }}" SHA256SUMS.txt latest.json --clobber

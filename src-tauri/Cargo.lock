@@ -2627,6 +2627,7 @@ dependencies = [
  "htmd",
  "http",
  "keyring",
+ "libc",
  "lopdf",
  "mime_guess",
  "pdf-extract",

@@ -134,10 +134,7 @@ pub fn platform_key_and_label(os: &str, arch: &str) -> (String, String) {
         ),
         ("macos", "x86_64") => ("darwin-x86_64".to_string(), "macOS (Intel)".to_string()),
         ("windows", "x86_64") => ("windows-x86_64".to_string(), "Windows (x64)".to_string()),
-        ("windows", "aarch64") => (
-            "windows-aarch64".to_string(),
-            "Windows (ARM64)".to_string(),
-        ),
+        ("windows", "aarch64") => ("windows-aarch64".to_string(), "Windows (ARM64)".to_string()),
         ("linux", "x86_64") => ("linux-x86_64".to_string(), "Linux (x64)".to_string()),
         ("linux", "aarch64") => ("linux-aarch64".to_string(), "Linux (ARM64)".to_string()),
         _ => {
@@ -356,10 +353,7 @@ fn has_traversal_segment(url: &Url) -> bool {
     if let Some(segments) = url.path_segments() {
         for seg in segments {
             let decoded = percent_decode_str(seg).decode_utf8_lossy();
-            if decoded == ".."
-                || decoded == "."
-                || decoded.contains('/')
-                || decoded.contains('\\')
+            if decoded == ".." || decoded == "." || decoded.contains('/') || decoded.contains('\\')
             {
                 return true;
             }
@@ -381,10 +375,7 @@ fn is_github_locker_repo_path(path: &str) -> bool {
 /// - `release-assets.githubusercontent.com`
 pub fn validate_release_url(raw: &str) -> Option<String> {
     let trimmed = raw.trim();
-    if trimmed.is_empty()
-        || trimmed.contains('\\')
-        || trimmed.chars().any(|c| c.is_control())
-    {
+    if trimmed.is_empty() || trimmed.contains('\\') || trimmed.chars().any(|c| c.is_control()) {
         return None;
     }
 
@@ -492,7 +483,7 @@ fn canonical_release_tag_url(tag_name: &str) -> String {
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct LatestManifest {
-    #[serde(default, alias = "schema_version")]
+    #[serde(default, rename = "schemaVersion", alias = "schema_version")]
     _schema_version: Option<u32>,
     version: String,
     #[serde(default, alias = "tag_name")]
@@ -520,7 +511,7 @@ struct LatestManifest {
 
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
-struct ManifestPlatformEntry {
+struct ManifestAssetFields {
     url: String,
     #[serde(default)]
     filename: Option<String>,
@@ -532,24 +523,15 @@ struct ManifestPlatformEntry {
     sha256: Option<String>,
     #[serde(default, alias = "size_bytes")]
     size_bytes: Option<u64>,
-    #[serde(default)]
-    alternates: Vec<ManifestAlternateEntry>,
 }
 
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
-struct ManifestAlternateEntry {
-    url: String,
+struct ManifestPlatformEntry {
+    #[serde(flatten)]
+    asset: ManifestAssetFields,
     #[serde(default)]
-    filename: Option<String>,
-    #[serde(default)]
-    label: Option<String>,
-    #[serde(default)]
-    format: Option<String>,
-    #[serde(default)]
-    sha256: Option<String>,
-    #[serde(default, alias = "size_bytes")]
-    size_bytes: Option<u64>,
+    alternates: Vec<ManifestAssetFields>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -629,19 +611,15 @@ fn infer_format_and_label(filename: &str) -> (String, String) {
 fn build_manifest_asset(
     platform_key: &str,
     index: usize,
-    url: &str,
-    filename: Option<String>,
-    label: Option<String>,
-    format: Option<String>,
-    sha256: Option<String>,
-    size_bytes: Option<u64>,
+    asset: &ManifestAssetFields,
     recommended: bool,
 ) -> Option<ReleaseAssetOption> {
-    let validated_url = validate_release_url(url)?;
-    let filename = clean_opt_string(filename).unwrap_or_else(|| filename_from_url(&validated_url));
+    let validated_url = validate_release_url(&asset.url)?;
+    let filename = clean_opt_string(asset.filename.clone())
+        .unwrap_or_else(|| filename_from_url(&validated_url));
     let (inferred_format, inferred_label) = infer_format_and_label(&filename);
-    let format = clean_opt_string(format).unwrap_or(inferred_format);
-    let label = clean_opt_string(label).unwrap_or(inferred_label);
+    let format = clean_opt_string(asset.format.clone()).unwrap_or(inferred_format);
+    let label = clean_opt_string(asset.label.clone()).unwrap_or(inferred_label);
     let id = if index == 0 {
         format!("{platform_key}-{format}")
     } else {
@@ -654,8 +632,8 @@ fn build_manifest_asset(
         format,
         filename,
         url: validated_url,
-        sha256: clean_opt_string(sha256).map(|h| h.to_ascii_lowercase()),
-        size_bytes,
+        sha256: clean_opt_string(asset.sha256.clone()).map(|h| h.to_ascii_lowercase()),
+        size_bytes: asset.size_bytes,
         recommended,
     })
 }
@@ -669,10 +647,10 @@ fn parse_manifest_release(bytes: &[u8], platform_key: &str) -> Result<ReleaseInf
         return Err("Release manifest contained an invalid version number.".to_string());
     }
 
-    let tag_name = clean_opt_string(manifest.tag_name)
-        .unwrap_or_else(|| format!("v{normalized_version}"));
-    let name = clean_opt_string(manifest.name)
-        .unwrap_or_else(|| format!("Locker v{normalized_version}"));
+    let tag_name =
+        clean_opt_string(manifest.tag_name).unwrap_or_else(|| format!("v{normalized_version}"));
+    let name =
+        clean_opt_string(manifest.name).unwrap_or_else(|| format!("Locker v{normalized_version}"));
     let published_at = clean_opt_string(manifest.pub_date);
     let notes = manifest.notes.unwrap_or_default().trim().to_string();
     let release_url = clean_opt_string(manifest.release_url)
@@ -685,31 +663,11 @@ fn parse_manifest_release(bytes: &[u8], platform_key: &str) -> Result<ReleaseInf
     let (recommended_asset, alternate_assets) =
         if let Some(entry) = manifest.platforms.get(platform_key) {
             let mut valid_assets = Vec::new();
-            if let Some(primary) = build_manifest_asset(
-                platform_key,
-                0,
-                &entry.url,
-                entry.filename.clone(),
-                entry.label.clone(),
-                entry.format.clone(),
-                entry.sha256.clone(),
-                entry.size_bytes,
-                true,
-            ) {
+            if let Some(primary) = build_manifest_asset(platform_key, 0, &entry.asset, true) {
                 valid_assets.push(primary);
             }
             for (idx, alt) in entry.alternates.iter().enumerate() {
-                if let Some(asset) = build_manifest_asset(
-                    platform_key,
-                    idx + 1,
-                    &alt.url,
-                    alt.filename.clone(),
-                    alt.label.clone(),
-                    alt.format.clone(),
-                    alt.sha256.clone(),
-                    alt.size_bytes,
-                    false,
-                ) {
+                if let Some(asset) = build_manifest_asset(platform_key, idx + 1, alt, false) {
                     valid_assets.push(asset);
                 }
             }
@@ -833,11 +791,7 @@ fn parse_github_api_release(
     for rule in rules {
         let matched = rule.suffixes.iter().find_map(|suffix| {
             gh.assets.iter().find(|asset| {
-                asset
-                    .name
-                    .trim()
-                    .to_ascii_lowercase()
-                    .ends_with(suffix)
+                asset.name.trim().to_ascii_lowercase().ends_with(suffix)
                     && is_allowed_release_or_download_url(&asset.browser_download_url)
             })
         });
@@ -1141,17 +1095,17 @@ pub async fn check_for_updates(
         }
     }
 
-    let client = match build_updater_http_client(&config.current_version, config.allow_loopback_http)
-    {
-        Ok(c) => c,
-        Err(msg) => {
-            return Ok(error_result(
-                &config.current_version,
-                settings.last_update_check_at,
-                msg,
-            ))
-        }
-    };
+    let client =
+        match build_updater_http_client(&config.current_version, config.allow_loopback_http) {
+            Ok(c) => c,
+            Err(msg) => {
+                return Ok(error_result(
+                    &config.current_version,
+                    settings.last_update_check_at,
+                    msg,
+                ))
+            }
+        };
 
     let (source, release, force_not_newer) = match fetch_with_validated_redirects(
         &client,
@@ -1271,7 +1225,9 @@ mod tests {
     use std::sync::{Arc, Mutex};
 
     use axum::extract::State as AxumState;
-    use axum::http::header::{ACCEPT as AXUM_ACCEPT, AUTHORIZATION, COOKIE, SET_COOKIE, USER_AGENT};
+    use axum::http::header::{
+        ACCEPT as AXUM_ACCEPT, AUTHORIZATION, COOKIE, SET_COOKIE, USER_AGENT,
+    };
     use axum::http::{HeaderMap, HeaderValue, StatusCode as AxumStatus};
     use axum::response::{IntoResponse, Response};
     use axum::routing::get;
@@ -1450,66 +1406,69 @@ mod tests {
     }
 
     async fn spawn_mock_server(state: Arc<MockReleaseServerState>) -> String {
-        let app = Router::new()
-            .route(
-                "/latest.json",
-                get(
-                    |AxumState(st): AxumState<Arc<MockReleaseServerState>>,
-                     headers: HeaderMap| async move {
-                        record_req(&st, "/latest.json", &headers);
-                        if let Some(ref target) = st.manifest_redirect {
-                            return Response::builder()
-                                .status(AxumStatus::FOUND)
-                                .header(LOCATION, target)
-                                .body(axum::body::Body::empty())
-                                .unwrap();
-                        }
-                        let mut builder = Response::builder()
-                            .status(st.manifest_status)
-                            .header("content-type", "application/json");
-                        if st.send_set_cookie {
-                            builder = builder.header(
-                                SET_COOKIE,
-                                HeaderValue::from_static("tracker=should_never_be_stored; Path=/"),
-                            );
-                        }
-                        builder
-                            .body(axum::body::Body::from(st.manifest_body.clone()))
-                            .unwrap()
-                    },
-                ),
-            )
-            .route(
-                "/redirected/latest.json",
-                get(
-                    |AxumState(st): AxumState<Arc<MockReleaseServerState>>,
-                     headers: HeaderMap| async move {
-                        record_req(&st, "/redirected/latest.json", &headers);
-                        (
-                            st.manifest_status,
-                            [("content-type", "application/json")],
-                            st.manifest_body.clone(),
-                        )
-                            .into_response()
-                    },
-                ),
-            )
-            .route(
-                "/api/releases/latest",
-                get(
-                    |AxumState(st): AxumState<Arc<MockReleaseServerState>>,
-                     headers: HeaderMap| async move {
-                        record_req(&st, "/api/releases/latest", &headers);
-                        (
-                            st.github_api_status,
-                            [("content-type", "application/json")],
-                            st.github_api_body.clone(),
-                        )
-                            .into_response()
-                    },
-                ),
-            )
-            .with_state(state);
+        let app =
+            Router::new()
+                .route(
+                    "/latest.json",
+                    get(
+                        |AxumState(st): AxumState<Arc<MockReleaseServerState>>,
+                         headers: HeaderMap| async move {
+                            record_req(&st, "/latest.json", &headers);
+                            if let Some(ref target) = st.manifest_redirect {
+                                return Response::builder()
+                                    .status(AxumStatus::FOUND)
+                                    .header(LOCATION, target)
+                                    .body(axum::body::Body::empty())
+                                    .unwrap();
+                            }
+                            let mut builder = Response::builder()
+                                .status(st.manifest_status)
+                                .header("content-type", "application/json");
+                            if st.send_set_cookie {
+                                builder = builder.header(
+                                    SET_COOKIE,
+                                    HeaderValue::from_static(
+                                        "tracker=should_never_be_stored; Path=/",
+                                    ),
+                                );
+                            }
+                            builder
+                                .body(axum::body::Body::from(st.manifest_body.clone()))
+                                .unwrap()
+                        },
+                    ),
+                )
+                .route(
+                    "/redirected/latest.json",
+                    get(
+                        |AxumState(st): AxumState<Arc<MockReleaseServerState>>,
+                         headers: HeaderMap| async move {
+                            record_req(&st, "/redirected/latest.json", &headers);
+                            (
+                                st.manifest_status,
+                                [("content-type", "application/json")],
+                                st.manifest_body.clone(),
+                            )
+                                .into_response()
+                        },
+                    ),
+                )
+                .route(
+                    "/api/releases/latest",
+                    get(
+                        |AxumState(st): AxumState<Arc<MockReleaseServerState>>,
+                         headers: HeaderMap| async move {
+                            record_req(&st, "/api/releases/latest", &headers);
+                            (
+                                st.github_api_status,
+                                [("content-type", "application/json")],
+                                st.github_api_body.clone(),
+                            )
+                                .into_response()
+                        },
+                    ),
+                )
+                .with_state(state);
 
         let listener = TcpListener::bind("127.0.0.1:0")
             .await
@@ -1620,7 +1579,10 @@ mod tests {
         assert!(rec.recommended);
 
         assert_eq!(rel.alternate_assets.len(), 1);
-        assert_eq!(rel.alternate_assets[0].filename, "Locker_0.2.0_x64_en-US.msi");
+        assert_eq!(
+            rel.alternate_assets[0].filename,
+            "Locker_0.2.0_x64_en-US.msi"
+        );
         assert!(!rel.alternate_assets[0].recommended);
 
         // Persisted last_update_check_at in SQLite
@@ -1631,7 +1593,9 @@ mod tests {
         );
 
         // Verify zero-telemetry headers and cookie-less behavior on a forced re-check
-        let _ = check_for_updates(&db, true, &cfg).await.expect("force check");
+        let _ = check_for_updates(&db, true, &cfg)
+            .await
+            .expect("force check");
         let reqs = server_state.requests.lock().unwrap();
         assert_eq!(reqs.len(), 2);
         for req in reqs.iter() {

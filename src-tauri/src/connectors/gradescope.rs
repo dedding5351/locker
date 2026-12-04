@@ -20,7 +20,9 @@ use crate::auth::types::{
     is_localhost_host, normalize_institution_url, StoredCookie, StoredCredential,
 };
 use crate::error::{LockerError, LockerResult};
-use crate::harvester::classifier::{is_ip_allowed, validate_parsed_external_url, HarvesterConfig};
+use crate::harvester::classifier::{
+    is_ip_allowed, validate_parsed_external_url, HarvesterConfig, SsrfRejection,
+};
 use crate::harvester::downloader::{extract_ssrf_dns_rejection, SsrfGuardingDnsResolver};
 
 /// Default production Gradescope origin.
@@ -460,6 +462,8 @@ impl GradescopeClient {
         let gradescope_http = reqwest::Client::builder()
             .redirect(reqwest::redirect::Policy::none())
             .cookie_store(false)
+            .pool_max_idle_per_host(8)
+            .pool_idle_timeout(Some(Duration::from_secs(30)))
             .user_agent(USER_AGENT)
             .connect_timeout(config.connect_timeout)
             .timeout(config.request_timeout)
@@ -472,6 +476,7 @@ impl GradescopeClient {
         let external_download_http = reqwest::Client::builder()
             .redirect(reqwest::redirect::Policy::none())
             .cookie_store(false)
+            .pool_max_idle_per_host(0)
             .dns_resolver(Arc::new(SsrfGuardingDnsResolver::new(
                 config.allow_localhost_http,
             )))
@@ -1000,9 +1005,16 @@ impl GradescopeClient {
                     .await
                     .map_err(|err| {
                         if let Some(rej) = extract_ssrf_dns_rejection(&err) {
-                            return LockerError::network(format!(
-                                "External S3 file download blocked by SSRF guard: {rej}"
-                            ));
+                            return match rej {
+                                SsrfRejection::DnsResolutionFailed { host, reason } => {
+                                    LockerError::network(format!(
+                                        "External S3 file download DNS resolution failed for `{host}`: {reason}"
+                                    ))
+                                }
+                                other => LockerError::network(format!(
+                                    "External S3 file download blocked by SSRF guard: {other}"
+                                )),
+                            };
                         }
                         LockerError::network("External S3 file download request failed")
                             .with_details(err.to_string())

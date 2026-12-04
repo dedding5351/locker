@@ -162,6 +162,15 @@ export function UpdateModal() {
               <ArrowRight className="size-3 opacity-75" aria-hidden="true" />
               <span>v{nextVersion}</span>
             </Badge>
+            {release.isPrerelease && (
+              <Badge
+                variant="warning"
+                data-testid="update-prerelease-badge"
+                className="text-[11px]"
+              >
+                Pre-release
+              </Badge>
+            )}
             {publishedLabel && (
               <span className="text-xs text-muted-foreground">
                 Released {publishedLabel}

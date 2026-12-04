@@ -1,7 +1,7 @@
 {
   "name": "locker",
   "private": true,
-  "version": "0.1.2",
+  "version": "0.1.3",
   "description": "Local-first desktop workspace and academic archive for Canvas by Instructure",
   "license": "MIT",
   "author": "Locker Contributors",

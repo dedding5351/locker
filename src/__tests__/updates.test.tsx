@@ -847,5 +847,37 @@ describe("In-app release updates (store, controller, modal, rail, and Settings)"
         screen.queryByTestId("settings-update-error"),
       ).not.toBeInTheDocument();
     });
+
+    it("renders Pre-release badges in Settings and UpdateModal when release.isPrerelease is true", async () => {
+      const prereleaseInfo: ReleaseInfo = {
+        ...SAMPLE_RELEASE,
+        version: "0.1.2",
+        tagName: "v0.1.2",
+        name: "Locker v0.1.2",
+        isPrerelease: true,
+      };
+
+      useUpdateStore.setState({
+        appInfo: MAC_APP_INFO,
+        status: "update_available",
+        release: prereleaseInfo,
+        modalOpen: true,
+      });
+      useUiStore.getState().openSettings("updates");
+
+      renderWithQueryClient(
+        <>
+          <SettingsView />
+          <UpdateModal />
+        </>,
+      );
+
+      expect(
+        await screen.findByTestId("settings-update-prerelease-badge"),
+      ).toHaveTextContent("Pre-release");
+      expect(
+        await screen.findByTestId("update-prerelease-badge"),
+      ).toHaveTextContent("Pre-release");
+    });
   });
 });

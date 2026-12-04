@@ -214,6 +214,15 @@ export function UpdatesSettingsSection() {
                 <p className="text-[13.5px] font-semibold text-foreground">
                   Locker v{nextVersionLabel} is available
                 </p>
+                {release.isPrerelease && (
+                  <Badge
+                    variant="warning"
+                    data-testid="settings-update-prerelease-badge"
+                    className="text-[11px]"
+                  >
+                    Pre-release
+                  </Badge>
+                )}
                 {isCurrentReleaseSkipped && (
                   <Badge variant="outline" className="text-[11px]">
                     Skipped
@@ -321,9 +330,9 @@ export function UpdatesSettingsSection() {
                 Check for updates automatically
               </span>
               <span className="block text-xs text-muted-foreground leading-relaxed">
-                Checks GitHub Releases at most once every 24 hours via a static
-                manifest. Sends no telemetry, device IDs, or vault data. Updates
-                never download or install automatically.
+                Checks GitHub Releases (including pre-releases) at most once
+                every 24 hours. Sends no telemetry, device IDs, or vault data.
+                Updates never download or install automatically.
               </span>
             </label>
             <Switch

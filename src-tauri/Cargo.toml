@@ -1,6 +1,6 @@
 [package]
 name = "locker"
-version = "0.1.1"
+version = "0.1.2"
 description = "Local-first desktop workspace and academic archive for Canvas by Instructure"
 authors = ["Locker Contributors"]
 license = "MIT"

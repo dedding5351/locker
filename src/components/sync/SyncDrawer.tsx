@@ -11,6 +11,7 @@ import {
   FileCheck2,
   FileDown,
   Globe,
+  Info,
   Link2,
   Maximize2,
   Pause,
@@ -35,6 +36,7 @@ import type {
   RemoteCourseSummary,
   SyncCourseProgress,
   SyncScope,
+  SyncWarningEvent,
 } from "../../lib/types";
 import { cn } from "@/lib/utils";
 import { formatRelativeTime } from "../../lib/aurora";
@@ -78,6 +80,52 @@ import { DiscoveredCoursesStrip } from "./DiscoveredCoursesStrip";
 
 const PLACEHOLDER_CODE_RE = /^COURSE-(\d+)$/i;
 const PLACEHOLDER_NAME_RE = /^Course\s+#?(\d+)$/i;
+
+const INFORMATIONAL_SYNC_NOTE_PATTERNS: readonly RegExp[] = [
+  // Canvas Pages tab disabled/restricted fallback (still fetches front page & Module-linked pages)
+  /\bPages\s+(?:disabled(?:\s+or\s+not\s+enabled)?|index\s+restricted)\b/i,
+  // Canvas Files tab disabled/restricted/unavailable fallback (harvests from Modules/Pages/Assignments)
+  /\bFiles\s+tab\s+(?:restricted|unavailable|disabled)\b/i,
+  // Other Canvas course navigation tabs disabled or restricted by instructor
+  /\b(?:Modules|Assignments)\s+(?:tab\s+restricted|not\s+enabled\s+for\s+this\s+course)\b/i,
+  /\b(?:Announcements|Discussions)\s+(?:tab\s+)?(?:unavailable|restricted)\s+for\s+this\s+course\b/i,
+  // Offline Demo Vault course skip during mixed real+demo sync
+  /\bDemo\s+Vault\s+course\s+is\s+offline\b/i,
+];
+
+/**
+ * Classifies whether a sync warning message is an expected informational
+ * fallback or skip note (e.g. disabled/restricted Canvas course tabs where
+ * Locker automatically harvests from Modules/Pages, or an offline Demo Vault
+ * skip) rather than an actionable download, auth, or sync failure.
+ */
+export function isInformationalSyncNote(message: string): boolean {
+  const trimmed = message.trim();
+  if (!trimmed) return false;
+  return INFORMATIONAL_SYNC_NOTE_PATTERNS.some((pattern) =>
+    pattern.test(trimmed),
+  );
+}
+
+export interface PartitionedSyncWarnings {
+  issues: SyncWarningEvent[];
+  notes: SyncWarningEvent[];
+}
+
+export function partitionSyncWarnings(
+  warnings: readonly SyncWarningEvent[],
+): PartitionedSyncWarnings {
+  const issues: SyncWarningEvent[] = [];
+  const notes: SyncWarningEvent[] = [];
+  for (const warning of warnings) {
+    if (isInformationalSyncNote(warning.message)) {
+      notes.push(warning);
+    } else {
+      issues.push(warning);
+    }
+  }
+  return { issues, notes };
+}
 
 function isPlaceholderCode(code: string | null | undefined): boolean {
   const trimmed = code?.trim() ?? "";
@@ -314,6 +362,7 @@ export function SyncCenterContent() {
     new Set(),
   );
   const [warningsOpen, setWarningsOpen] = useState(true);
+  const [infoNotesOpen, setInfoNotesOpen] = useState(false);
   const [starting, setStarting] = useState(false);
   const [syncMenuOpen, setSyncMenuOpen] = useState(false);
   const [checkingDiscovery, setCheckingDiscovery] = useState(false);
@@ -332,6 +381,23 @@ export function SyncCenterContent() {
     () => getVisibleSyncWarnings({ snapshot, dismissedWarnings }),
     [snapshot, dismissedWarnings],
   );
+
+  const { issues: actionableWarnings, notes: informationalNotes } = useMemo(
+    () => partitionSyncWarnings(visibleWarnings),
+    [visibleWarnings],
+  );
+
+  const hasActionableWarnings = actionableWarnings.length > 0;
+  const hasInformationalNotes = informationalNotes.length > 0;
+  const warningsCardHeading = hasActionableWarnings
+    ? hasInformationalNotes
+      ? `Sync warnings (${actionableWarnings.length}) · ${plural(informationalNotes.length, "note")}`
+      : `Sync notes and warnings (${actionableWarnings.length})`
+    : `Course tab fallbacks & notes (${informationalNotes.length})`;
+
+  useEffect(() => {
+    setInfoNotesOpen(false);
+  }, [snapshot.runId]);
 
   // Viewing Sync Center or Sync Drawer after a partial/failed run acknowledges
   // its warnings so the left-rail notification badge clears immediately.
@@ -1554,15 +1620,39 @@ export function SyncCenterContent() {
                         {plural(c.articlesArchived, "article")} ·{" "}
                         {plural(c.bookmarksSaved, "bookmark")}
                       </p>
-                      {c.warnings.map((w, idx) => (
-                        <p
-                          key={idx}
-                          className="text-xs text-[var(--status-warning)] flex items-start gap-1.5"
-                        >
-                          <AlertTriangle className="size-3.5 shrink-0 mt-0.5" />
-                          <span>{w}</span>
-                        </p>
-                      ))}
+                      {[...c.warnings]
+                        .sort(
+                          (a, b) =>
+                            Number(isInformationalSyncNote(a)) -
+                            Number(isInformationalSyncNote(b)),
+                        )
+                        .map((w, idx) => {
+                          const isNote = isInformationalSyncNote(w);
+                          return (
+                            <p
+                              key={idx}
+                              className={cn(
+                                "text-xs flex items-start gap-1.5",
+                                isNote
+                                  ? "text-muted-foreground"
+                                  : "text-[var(--status-warning)]",
+                              )}
+                            >
+                              {isNote ? (
+                                <Info
+                                  className="size-3.5 shrink-0 mt-0.5 text-[var(--status-info)]"
+                                  aria-hidden="true"
+                                />
+                              ) : (
+                                <AlertTriangle
+                                  className="size-3.5 shrink-0 mt-0.5"
+                                  aria-hidden="true"
+                                />
+                              )}
+                              <span>{w}</span>
+                            </p>
+                          );
+                        })}
                     </div>
                   </CollapsibleContent>
                 </Collapsible>
@@ -1673,24 +1763,50 @@ export function SyncCenterContent() {
 
       {/* Collapsible Sync Notes & Warnings */}
       {visibleWarnings.length > 0 && (
-        <Card className="overflow-hidden border-[var(--status-warning-border)]">
+        <Card
+          data-testid="sync-warnings-card"
+          className={cn(
+            "overflow-hidden",
+            hasActionableWarnings
+              ? "border-[var(--status-warning-border)]"
+              : "border-[var(--status-info-border)]",
+          )}
+        >
           <Collapsible open={warningsOpen} onOpenChange={setWarningsOpen}>
-            <div className="flex items-center justify-between gap-2 bg-[var(--status-warning-bg)] text-[var(--status-warning)] pr-2">
+            <div
+              className={cn(
+                "flex items-center justify-between gap-2 pr-2",
+                hasActionableWarnings
+                  ? "bg-[var(--status-warning-bg)] text-[var(--status-warning)]"
+                  : "bg-[var(--status-info-bg)]/70 text-[var(--status-info)]",
+              )}
+            >
               <CollapsibleTrigger asChild>
                 <button
                   type="button"
                   className="flex-1 min-w-0 flex items-center justify-between gap-2 px-4 py-2.5 text-xs font-medium cursor-pointer transition-[background-color] duration-[var(--duration-fast)] ease-[var(--ease-out-quart)]"
                 >
                   <span className="inline-flex items-center gap-2 min-w-0">
-                    <AlertTriangle className="size-3.5 shrink-0" />
-                    <span className="truncate">
-                      Sync notes and warnings ({visibleWarnings.length})
-                    </span>
+                    {hasActionableWarnings ? (
+                      <AlertTriangle
+                        className="size-3.5 shrink-0"
+                        aria-hidden="true"
+                      />
+                    ) : (
+                      <Info className="size-3.5 shrink-0" aria-hidden="true" />
+                    )}
+                    <span className="truncate">{warningsCardHeading}</span>
                   </span>
                   {warningsOpen ? (
-                    <ChevronDown className="size-3.5 shrink-0" />
+                    <ChevronDown
+                      className="size-3.5 shrink-0"
+                      aria-hidden="true"
+                    />
                   ) : (
-                    <ChevronRight className="size-3.5 shrink-0" />
+                    <ChevronRight
+                      className="size-3.5 shrink-0"
+                      aria-hidden="true"
+                    />
                   )}
                 </button>
               </CollapsibleTrigger>
@@ -1698,28 +1814,121 @@ export function SyncCenterContent() {
                 type="button"
                 onClick={dismissWarnings}
                 aria-label="Dismiss sync warnings"
-                className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-[var(--status-warning)]/85 hover:text-[var(--status-warning)] hover:bg-[var(--status-warning)]/10 cursor-pointer shrink-0 transition-colors"
+                className={cn(
+                  "inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium cursor-pointer shrink-0 transition-colors",
+                  hasActionableWarnings
+                    ? "text-[var(--status-warning)]/85 hover:text-[var(--status-warning)] hover:bg-[var(--status-warning)]/10"
+                    : "text-[var(--status-info)]/85 hover:text-[var(--status-info)] hover:bg-[var(--status-info)]/10",
+                )}
               >
                 <X className="size-3.5" aria-hidden="true" />
                 <span>Dismiss</span>
               </button>
             </div>
             <CollapsibleContent>
-              <ul className="divide-y divide-border border-t border-[var(--status-warning-border)] list-none m-0 p-0">
-                {visibleWarnings.map((w, idx) => (
-                  <li
-                    key={`${w.runId}-${idx}`}
-                    className="px-4 py-2.5 text-xs text-muted-foreground flex items-start justify-between gap-3"
+              {hasActionableWarnings && (
+                <ul
+                  data-testid="sync-actionable-warnings"
+                  className="divide-y divide-border border-t border-[var(--status-warning-border)] list-none m-0 p-0"
+                >
+                  {actionableWarnings.map((w, idx) => (
+                    <li
+                      key={`${w.runId}-issue-${idx}`}
+                      className="px-4 py-2.5 text-xs text-foreground flex items-start justify-between gap-3"
+                    >
+                      <span className="min-w-0 flex-1 flex items-start gap-2 leading-relaxed">
+                        <AlertTriangle
+                          className="size-3.5 shrink-0 mt-0.5 text-[var(--status-warning)]"
+                          aria-hidden="true"
+                        />
+                        <span className="min-w-0 flex-1">{w.message}</span>
+                      </span>
+                      <Badge variant="outline" className="shrink-0">
+                        {formatSyncStage(w.stage) ?? w.stage}
+                      </Badge>
+                    </li>
+                  ))}
+                </ul>
+              )}
+
+              {hasActionableWarnings && hasInformationalNotes && (
+                <Collapsible
+                  open={infoNotesOpen}
+                  onOpenChange={setInfoNotesOpen}
+                >
+                  <div
+                    data-testid="sync-informational-notes"
+                    className="border-t border-border bg-[var(--surface-sunken)]/60"
                   >
-                    <span className="min-w-0 flex-1 leading-relaxed">
-                      {w.message}
-                    </span>
-                    <Badge variant="outline" className="shrink-0">
-                      {formatSyncStage(w.stage) ?? w.stage}
-                    </Badge>
-                  </li>
-                ))}
-              </ul>
+                    <CollapsibleTrigger asChild>
+                      <button
+                        type="button"
+                        className="w-full px-4 py-2 flex items-center justify-between gap-2 text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-[var(--surface-hover)] cursor-pointer transition-colors"
+                      >
+                        <span className="inline-flex items-center gap-2 min-w-0">
+                          <Info
+                            className="size-3.5 shrink-0 text-[var(--status-info)]"
+                            aria-hidden="true"
+                          />
+                          <span className="truncate">
+                            Course tab fallbacks &amp; notes (
+                            {informationalNotes.length})
+                          </span>
+                        </span>
+                        {infoNotesOpen ? (
+                          <ChevronDown
+                            className="size-3.5 shrink-0"
+                            aria-hidden="true"
+                          />
+                        ) : (
+                          <ChevronRight
+                            className="size-3.5 shrink-0"
+                            aria-hidden="true"
+                          />
+                        )}
+                      </button>
+                    </CollapsibleTrigger>
+                    <CollapsibleContent>
+                      <ul className="divide-y divide-border/70 border-t border-border/70 list-none m-0 p-0 max-h-60 overflow-y-auto">
+                        {informationalNotes.map((w, idx) => (
+                          <li
+                            key={`${w.runId}-note-${idx}`}
+                            className="px-4 py-2 text-xs text-muted-foreground flex items-start justify-between gap-3"
+                          >
+                            <span className="min-w-0 flex-1 leading-relaxed">
+                              {w.message}
+                            </span>
+                            <Badge variant="outline" className="shrink-0">
+                              {formatSyncStage(w.stage) ?? w.stage}
+                            </Badge>
+                          </li>
+                        ))}
+                      </ul>
+                    </CollapsibleContent>
+                  </div>
+                </Collapsible>
+              )}
+
+              {!hasActionableWarnings && hasInformationalNotes && (
+                <ul
+                  data-testid="sync-informational-notes"
+                  className="divide-y divide-border border-t border-[var(--status-info-border)] list-none m-0 p-0 max-h-60 overflow-y-auto"
+                >
+                  {informationalNotes.map((w, idx) => (
+                    <li
+                      key={`${w.runId}-note-${idx}`}
+                      className="px-4 py-2.5 text-xs text-muted-foreground flex items-start justify-between gap-3"
+                    >
+                      <span className="min-w-0 flex-1 leading-relaxed">
+                        {w.message}
+                      </span>
+                      <Badge variant="outline" className="shrink-0">
+                        {formatSyncStage(w.stage) ?? w.stage}
+                      </Badge>
+                    </li>
+                  ))}
+                </ul>
+              )}
             </CollapsibleContent>
           </Collapsible>
         </Card>

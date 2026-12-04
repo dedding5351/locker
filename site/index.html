@@ -1,0 +1,1159 @@
+<!doctype html>
+<html lang="en" data-theme="light" data-accent="cobalt">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Locker · Keep every Canvas class offline, for life</title>
+    <meta
+      name="description"
+      content="Sign in once with your school Canvas login. Study every class offline today, build Gemini Notebook study packs, and keep every course after graduation."
+    />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" type="image/svg+xml" href="./assets/logo.svg" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,600;1,9..144,400&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <script>
+      (function () {
+        try {
+          var savedTheme = localStorage.getItem("locker-site:theme");
+          var savedAccent = localStorage.getItem("locker-site:accent");
+          var theme = savedTheme === "dark" ? "dark" : "light";
+          var root = document.documentElement;
+          root.setAttribute("data-theme", theme);
+          root.classList.toggle("dark", theme === "dark");
+          if (
+            savedAccent === "cobalt" ||
+            savedAccent === "indigo" ||
+            savedAccent === "forest" ||
+            savedAccent === "slate"
+          ) {
+            root.setAttribute("data-accent", savedAccent);
+          }
+        } catch (_e) {}
+      })();
+    </script>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body id="top">
+    <a class="skip-link" href="#main-content">Skip to main content</a>
+
+    <header class="site-header" data-site-header>
+      <div class="header-inner">
+        <a class="brand-lockup" href="#top" aria-label="Locker home">
+          <svg
+            class="brand-squircle"
+            viewBox="64 64 896 896"
+            width="28"
+            height="28"
+            aria-hidden="true"
+          >
+            <defs>
+              <linearGradient id="nav-mark-bg" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop class="mark-stop-0" offset="0%" stop-color="#1E3A8A" />
+                <stop class="mark-stop-1" offset="52%" stop-color="#3B5BDB" />
+                <stop class="mark-stop-2" offset="100%" stop-color="#6366F1" />
+              </linearGradient>
+              <radialGradient id="nav-mark-a1" cx="22%" cy="18%" r="55%">
+                <stop class="mark-aurora-1" offset="0%" stop-color="#38BDF8" stop-opacity="0.55" />
+                <stop class="mark-aurora-1" offset="100%" stop-color="#38BDF8" stop-opacity="0" />
+              </radialGradient>
+              <radialGradient id="nav-mark-a2" cx="82%" cy="82%" r="55%">
+                <stop class="mark-aurora-2" offset="0%" stop-color="#C084FC" stop-opacity="0.45" />
+                <stop class="mark-aurora-2" offset="100%" stop-color="#C084FC" stop-opacity="0" />
+              </radialGradient>
+            </defs>
+            <rect x="64" y="64" width="896" height="896" rx="208" fill="url(#nav-mark-bg)" />
+            <rect x="64" y="64" width="896" height="896" rx="208" fill="url(#nav-mark-a1)" />
+            <rect x="64" y="64" width="896" height="896" rx="208" fill="url(#nav-mark-a2)" />
+            <rect
+              x="84"
+              y="84"
+              width="856"
+              height="856"
+              rx="190"
+              fill="none"
+              stroke="#FFFFFF"
+              stroke-opacity="0.18"
+              stroke-width="10"
+            />
+            <rect x="272" y="208" width="480" height="608" rx="64" fill="#FFFFFF" fill-opacity="0.96" />
+            <rect class="mark-detail" x="352" y="292" width="320" height="32" rx="16" fill="#3B5BDB" fill-opacity="0.88" />
+            <rect class="mark-detail" x="352" y="352" width="320" height="32" rx="16" fill="#3B5BDB" fill-opacity="0.62" />
+            <rect class="mark-detail" x="352" y="412" width="220" height="32" rx="16" fill="#3B5BDB" fill-opacity="0.38" />
+            <rect class="mark-well" x="352" y="544" width="212" height="176" rx="28" fill="#EEF2FF" />
+            <rect class="mark-detail" x="384" y="584" width="148" height="22" rx="11" fill="#3B5BDB" fill-opacity="0.45" />
+            <rect class="mark-detail" x="384" y="628" width="112" height="22" rx="11" fill="#3B5BDB" fill-opacity="0.3" />
+            <rect class="mark-detail" x="384" y="672" width="132" height="22" rx="11" fill="#3B5BDB" fill-opacity="0.22" />
+            <rect class="mark-detail" x="616" y="536" width="56" height="156" rx="28" fill="#3B5BDB" />
+            <circle cx="644" cy="576" r="14" fill="#FFFFFF" />
+          </svg>
+          <span class="brand-wordmark">Locker</span>
+        </a>
+
+        <nav class="nav-links" aria-label="Page sections">
+          <a href="#workspace">Workspace</a>
+          <a href="#search">Search</a>
+          <a href="#locker-stage">Inside Locker</a>
+          <a href="#features">Features</a>
+        </nav>
+
+        <div class="header-actions">
+          <button
+            type="button"
+            class="theme-icon-btn"
+            data-theme-toggle
+            aria-label="Switch to Midnight theme"
+            aria-pressed="false"
+            title="Toggle Paper or Midnight theme"
+          >
+            <svg class="icon-moon" viewBox="0 0 20 20" width="17" height="17" aria-hidden="true">
+              <path
+                d="M15.8 12.6A6.5 6.5 0 0 1 7.4 4.2a6.6 6.6 0 1 0 8.4 8.4Z"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.65"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              />
+            </svg>
+            <svg class="icon-sun" viewBox="0 0 20 20" width="17" height="17" aria-hidden="true">
+              <circle cx="10" cy="10" r="3.4" fill="none" stroke="currentColor" stroke-width="1.65" />
+              <path
+                d="M10 2.4v2M10 15.6v2M2.4 10h2M15.6 10h2M4.6 4.6l1.4 1.4M14 14l1.4 1.4M15.4 4.6 14 6M6 14l-1.4 1.4"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.65"
+                stroke-linecap="round"
+              />
+            </svg>
+          </button>
+
+          <a class="header-download-btn" href="#download">Download</a>
+        </div>
+      </div>
+    </header>
+
+    <main id="main-content">
+      <section class="hero-stage" aria-label="Introduction">
+        <div class="hero-aurora-wash" aria-hidden="true"></div>
+        <canvas class="ambient-particles" data-particles="hero" aria-hidden="true"></canvas>
+
+        <div class="hero-inner">
+          <div class="hero-copy-center">
+            <h1 class="hero-title">Keep every Canvas class offline, for life.</h1>
+            <p class="hero-subtitle">
+              Sign in once with your school Canvas login. Study every class offline today, and keep every course after graduation.
+            </p>
+
+            <div class="hero-cta-group">
+              <a
+                class="primary-download-btn"
+                data-primary-download
+                href="https://github.com/dedding5351/locker/releases/download/v0.1.0/Locker_0.1.0_aarch64.dmg"
+              >
+                <span data-primary-download-label>Download for Mac</span>
+              </a>
+              <p class="hero-trust-line">
+                View-only &middot; Saved on your laptop &middot; Free for students
+              </p>
+              <p class="share-feedback" data-share-feedback hidden></p>
+            </div>
+          </div>
+
+          <div
+            class="gathering-stage"
+            id="gathering-stage"
+            data-gathering-stage
+            data-gathering-state="chaos"
+            aria-label="Scattered Canvas tabs settling onto one calm Locker shelf"
+          >
+            <p class="gathering-caption-stack" aria-live="polite">
+              <span class="gathering-caption is-chaos" data-caption-chaos>From scattered Canvas tabs</span>
+              <span class="gathering-caption is-calm" data-caption-calm>To one calm shelf on your laptop</span>
+            </p>
+
+            <div class="gathering-shelf-frame">
+              <div class="shelf-sheen-layer" aria-hidden="true">
+                <div class="shelf-sheen" data-shelf-sheen></div>
+              </div>
+
+              <div class="folio-grid">
+                <article class="folio-card folio-cobalt" data-folio-index="0">
+                  <div class="folio-spine" aria-hidden="true"></div>
+                  <div class="folio-top-row">
+                    <span class="folio-code">CS 101</span>
+                    <span class="folio-state-stack">
+                      <span class="folio-state is-chaos" data-folio-chaos>Hidden Files</span>
+                      <span class="folio-state is-calm" data-folio-calm>24 slides &middot; Offline</span>
+                    </span>
+                  </div>
+                  <h2 class="folio-title">Intro to Systems</h2>
+                  <p class="folio-detail">Lecture slides &amp; allocator notes</p>
+                </article>
+
+                <article class="folio-card folio-orchid" data-folio-index="1">
+                  <div class="folio-spine" aria-hidden="true"></div>
+                  <div class="folio-top-row">
+                    <span class="folio-code">PHIL 204</span>
+                    <span class="folio-state-stack">
+                      <span class="folio-state is-chaos" data-folio-chaos>Slow tab</span>
+                      <span class="folio-state is-calm" data-folio-calm>Syllabus rescued</span>
+                    </span>
+                  </div>
+                  <h2 class="folio-title">Epistemology &amp; Ethics</h2>
+                  <p class="folio-detail">Weekly readings &amp; seminar notes</p>
+                </article>
+
+                <article class="folio-card folio-alpine" data-folio-index="2">
+                  <div class="folio-spine" aria-hidden="true"></div>
+                  <div class="folio-top-row">
+                    <span class="folio-code">MATH 240</span>
+                    <span class="folio-state-stack">
+                      <span class="folio-state is-chaos" data-folio-chaos>Closes after finals</span>
+                      <span class="folio-state is-calm" data-folio-calm>Graded &middot; 98 / 100</span>
+                    </span>
+                  </div>
+                  <h2 class="folio-title">Linear Algebra &amp; Proofs</h2>
+                  <p class="folio-detail">Graded midterm &amp; TA feedback</p>
+                </article>
+
+                <article class="folio-card folio-solar" data-folio-index="3">
+                  <div class="folio-spine" aria-hidden="true"></div>
+                  <div class="folio-top-row">
+                    <span class="folio-code">ECON 102</span>
+                    <span class="folio-state-stack">
+                      <span class="folio-state is-chaos" data-folio-chaos>Buried link</span>
+                      <span class="folio-state is-calm" data-folio-calm>Reading saved</span>
+                    </span>
+                  </div>
+                  <h2 class="folio-title">Macroeconomic Policy</h2>
+                  <p class="folio-detail">Problem sets &amp; data tables</p>
+                </article>
+
+                <article class="folio-card folio-lagoon" data-folio-index="4">
+                  <div class="folio-spine" aria-hidden="true"></div>
+                  <div class="folio-top-row">
+                    <span class="folio-code">BIO 114</span>
+                    <span class="folio-state-stack">
+                      <span class="folio-state is-chaos" data-folio-chaos>Sign in again</span>
+                      <span class="folio-state is-calm" data-folio-calm>Lab notes &middot; Offline</span>
+                    </span>
+                  </div>
+                  <h2 class="folio-title">Cell Biology</h2>
+                  <p class="folio-detail">Illustrated protocols &amp; charts</p>
+                </article>
+              </div>
+
+              <div class="shelf-ledge" aria-hidden="true"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="waypoint waypoint-workspace" id="workspace">
+        <div class="waypoint-grid split-left-text">
+          <div class="waypoint-copy">
+            <h2>Hidden readings and graded feedback, together.</h2>
+            <p>
+              Even when professors hide the Canvas Files tab, Locker gathers linked readings, lecture slides, submitted work, and TA comments into one calm split workspace.
+            </p>
+            <ul class="waypoint-facts">
+              <li>
+                <strong>Hidden Files recovery:</strong> Pulls accessible PDFs from syllabi, modules, and pages even when professors hide the Files tab.
+              </li>
+              <li>
+                <strong>Readings &amp; feedback side by side:</strong> Read slides in the built-in PDF reader or review graded copies beside the original assignment prompt.
+              </li>
+            </ul>
+          </div>
+
+          <div class="waypoint-stage">
+            <figure class="app-window waypoint-capture" data-scroll-settle>
+              <div class="app-window-bar">
+                <div class="window-traffic" aria-hidden="true">
+                  <span></span><span></span><span></span>
+                </div>
+                <span class="window-title">CS 101 · Course Hub Reader &amp; Saved Readings</span>
+                <span class="window-meta">Built-in PDF reader</span>
+              </div>
+              <div class="app-window-screen">
+                <img
+                  src="./assets/course-hub-reader-split.png"
+                  alt="Locker Course Hub showing CS 101 modules, saved external links, and built-in PDF lecture slides side by side"
+                  width="2560"
+                  height="1640"
+                  loading="lazy"
+                  decoding="async"
+                />
+              </div>
+            </figure>
+          </div>
+        </div>
+      </section>
+
+      <section class="waypoint waypoint-search" id="search">
+        <div class="waypoint-grid split-right-text">
+          <div class="waypoint-stage">
+            <div class="palette-card" data-search-palette>
+              <div class="palette-bar">
+                <label class="sr-only" for="locker-live-search">Search saved coursework</label>
+                <svg class="palette-icon" viewBox="0 0 20 20" width="18" height="18" aria-hidden="true">
+                  <circle cx="8.5" cy="8.5" r="5.75" fill="none" stroke="currentColor" stroke-width="1.8" />
+                  <line x1="12.8" y1="12.8" x2="17" y2="17" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+                </svg>
+                <input
+                  id="locker-live-search"
+                  class="palette-input"
+                  type="search"
+                  value="memory"
+                  placeholder="Search slides, rubrics, readings, or notes..."
+                  autocomplete="off"
+                  data-search-input
+                />
+                <span class="palette-count" data-search-count>3 matches</span>
+                <span class="palette-shortcut" aria-hidden="true">&#8984;K</span>
+              </div>
+
+              <div class="palette-prompts" aria-label="Example searches">
+                <span class="prompts-label">Try:</span>
+                <button type="button" class="prompt-link is-active" data-search-preset="memory">memory</button>
+                <button type="button" class="prompt-link" data-search-preset="rubric">rubric</button>
+                <button type="button" class="prompt-link" data-search-preset="eigenvalue">eigenvalue</button>
+                <button type="button" class="prompt-link" data-search-preset="">show all</button>
+              </div>
+
+              <div class="palette-split">
+                <div
+                  class="palette-results"
+                  role="listbox"
+                  aria-label="Matching coursework"
+                  data-search-results
+                ></div>
+                <article class="palette-preview" aria-live="polite" data-search-preview></article>
+              </div>
+            </div>
+          </div>
+
+          <div class="waypoint-copy">
+            <h2>Search four years in an instant.</h2>
+            <p>
+              Search inside lecture PDFs, slides, readings, code, and graded rubric comments right on your laptop. Type a phrase or select any result to read the exact passage.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <section class="locker-centerpiece" id="locker-stage" aria-label="Inside Locker">
+        <div class="locker-stage-inner">
+          <div class="locker-visual-col">
+            <svg
+              id="living-locker-svg"
+              class="living-locker-svg"
+              viewBox="160 72 640 388"
+              xmlns="http://www.w3.org/2000/svg"
+              role="img"
+              aria-label="Animated college locker opening its door, packing semesters onto three shelves, and locking safely on your laptop"
+            >
+              <defs>
+                <linearGradient id="stage-squircle-bg" x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop class="mark-stop-0" offset="0%" stop-color="#1E3A8A" />
+                  <stop class="mark-stop-1" offset="52%" stop-color="#3B5BDB" />
+                  <stop class="mark-stop-2" offset="100%" stop-color="#6366F1" />
+                </linearGradient>
+                <radialGradient id="stage-aurora-1" cx="22%" cy="18%" r="55%">
+                  <stop class="mark-aurora-1" offset="0%" stop-color="#38BDF8" stop-opacity="0.55" />
+                  <stop class="mark-aurora-1" offset="100%" stop-color="#38BDF8" stop-opacity="0" />
+                </radialGradient>
+                <radialGradient id="stage-aurora-2" cx="82%" cy="82%" r="55%">
+                  <stop class="mark-aurora-2" offset="0%" stop-color="#C084FC" stop-opacity="0.45" />
+                  <stop class="mark-aurora-2" offset="100%" stop-color="#C084FC" stop-opacity="0" />
+                </radialGradient>
+                <radialGradient id="interior-warm-glow" cx="50%" cy="50%" r="50%">
+                  <stop offset="0%" stop-color="#fde68a" stop-opacity="0.34" />
+                  <stop offset="38%" stop-color="#38bdf8" stop-opacity="0.16" />
+                  <stop offset="68%" stop-color="#38bdf8" stop-opacity="0.045" />
+                  <stop offset="88%" stop-color="#38bdf8" stop-opacity="0" />
+                  <stop offset="100%" stop-color="#38bdf8" stop-opacity="0" />
+                </radialGradient>
+                <linearGradient id="trail-cobalt" x1="0%" y1="0%" x2="100%" y2="0%">
+                  <stop offset="0%" stop-color="#2563EB" stop-opacity="0.18" />
+                  <stop offset="45%" stop-color="#3B5BDB" stop-opacity="0.92" />
+                  <stop offset="100%" stop-color="#38BDF8" stop-opacity="1" />
+                </linearGradient>
+                <linearGradient id="trail-orchid" x1="0%" y1="0%" x2="100%" y2="0%">
+                  <stop offset="0%" stop-color="#9333EA" stop-opacity="0.18" />
+                  <stop offset="45%" stop-color="#A855F7" stop-opacity="0.92" />
+                  <stop offset="100%" stop-color="#E879F9" stop-opacity="1" />
+                </linearGradient>
+                <linearGradient id="trail-amber" x1="0%" y1="0%" x2="100%" y2="0%">
+                  <stop offset="0%" stop-color="#D97706" stop-opacity="0.18" />
+                  <stop offset="45%" stop-color="#F59E0B" stop-opacity="0.94" />
+                  <stop offset="100%" stop-color="#FB7185" stop-opacity="1" />
+                </linearGradient>
+                <linearGradient id="trail-alpine" x1="100%" y1="0%" x2="0%" y2="100%">
+                  <stop offset="0%" stop-color="#059669" stop-opacity="0.18" />
+                  <stop offset="45%" stop-color="#10B981" stop-opacity="0.92" />
+                  <stop offset="100%" stop-color="#38BDF8" stop-opacity="1" />
+                </linearGradient>
+                <filter id="trail-glow" x="-25%" y="-25%" width="150%" height="150%">
+                  <feGaussianBlur stdDeviation="5" result="blur" />
+                  <feMerge>
+                    <feMergeNode in="blur" />
+                    <feMergeNode in="SourceGraphic" />
+                  </feMerge>
+                </filter>
+              </defs>
+
+              <ellipse
+                id="locker-ambient-glow"
+                cx="488"
+                cy="268"
+                rx="236"
+                ry="178"
+                fill="url(#interior-warm-glow)"
+                opacity="0.85"
+              />
+
+              <g id="floor-line-group">
+                <line
+                  id="floor-line"
+                  x1="120"
+                  y1="448"
+                  x2="840"
+                  y2="448"
+                  stroke="currentColor"
+                  stroke-opacity="0.16"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                />
+                <rect
+                  id="floor-shadow"
+                  x="384"
+                  y="446"
+                  width="192"
+                  height="5"
+                  rx="2.5"
+                  fill="currentColor"
+                  fill-opacity="0.14"
+                />
+              </g>
+
+              <g id="camera-rig" transform="translate(486,290) scale(0.41) translate(-512,-512)">
+                <g id="squircle-group" opacity="0">
+                  <rect x="64" y="64" width="896" height="896" rx="208" fill="url(#stage-squircle-bg)" />
+                  <rect x="64" y="64" width="896" height="896" rx="208" fill="url(#stage-aurora-1)" />
+                  <rect x="64" y="64" width="896" height="896" rx="208" fill="url(#stage-aurora-2)" />
+                  <rect x="84" y="84" width="856" height="856" rx="190" fill="none" stroke="#FFFFFF" stroke-opacity="0.18" stroke-width="6" />
+                </g>
+
+                <g id="locker-recoil">
+                  <g id="locker-feet">
+                    <rect x="316" y="796" width="44" height="58" rx="12" fill="#171e2e" />
+                    <rect x="664" y="796" width="44" height="58" rx="12" fill="#171e2e" />
+                  </g>
+
+                  <rect id="locker-shell" x="272" y="208" width="480" height="608" rx="64" fill="#151c2c" stroke="#2c3854" stroke-width="3" />
+
+                  <g id="locker-interior" opacity="1">
+                    <rect x="298" y="234" width="428" height="556" rx="40" fill="#1b2234" />
+                    <rect x="306" y="242" width="412" height="540" rx="34" fill="#232c42" />
+                    <rect x="314" y="250" width="396" height="524" rx="28" fill="#eceff6" />
+                    <path d="M 314 278 Q 314 250 342 250 L 342 774 Q 314 774 314 746 Z" fill="#dfe5f0" />
+                    <path d="M 710 278 Q 710 250 682 250 L 682 774 Q 710 774 710 746 Z" fill="#dfe5f0" />
+                    <rect x="312" y="410" width="400" height="16" rx="4" fill="#111623" />
+                    <rect x="314" y="410" width="396" height="4" rx="2" fill="#323d59" />
+                    <rect x="312" y="602" width="400" height="16" rx="4" fill="#111623" />
+                    <rect x="314" y="602" width="396" height="4" rx="2" fill="#323d59" />
+                    <rect x="488" y="666" width="12" height="108" rx="4" fill="#cbd3e3" />
+                  </g>
+
+                  <g id="props-layer" opacity="0">
+                    <g id="prop-arth">
+                      <rect x="330" y="558" width="166" height="44" rx="7" fill="oklch(0.49 0.18 262)" />
+                      <rect x="330" y="558" width="166" height="9" rx="4" fill="oklch(0.60 0.16 262)" />
+                      <rect x="344" y="566" width="7" height="28" rx="2" fill="#FFFFFF" fill-opacity="0.72" />
+                      <text class="book-spine-label" x="408" y="587" text-anchor="middle" fill="#FFFFFF">CS 101</text>
+                      <rect x="466" y="564" width="22" height="32" rx="3" fill="#f7f8fb" />
+                    </g>
+
+                    <g id="prop-psyc">
+                      <rect x="338" y="520" width="152" height="38" rx="6" fill="oklch(0.50 0.19 298)" />
+                      <rect x="338" y="520" width="152" height="7" rx="3" fill="oklch(0.64 0.16 298)" />
+                      <rect x="350" y="527" width="5" height="24" rx="2" fill="#FFFFFF" fill-opacity="0.55" />
+                      <text class="book-spine-label" x="409" y="545" text-anchor="middle" fill="#FFFFFF">PHIL 204</text>
+                      <rect x="462" y="525" width="20" height="28" rx="3" fill="#f7f8fb" />
+                    </g>
+
+                    <g id="prop-engl">
+                      <rect x="346" y="488" width="136" height="32" rx="6" fill="oklch(0.66 0.15 72)" />
+                      <rect x="346" y="488" width="136" height="6" rx="3" fill="oklch(0.78 0.14 76)" />
+                      <text class="book-spine-label is-compact" x="403" y="510" text-anchor="middle" fill="#111623">ECON 102</text>
+                      <rect x="458" y="493" width="18" height="22" rx="2.5" fill="#f7f8fb" />
+                      <path d="M 465 512 L 465 538 L 471 531 L 477 538 L 477 512 Z" fill="#e11d48" />
+                    </g>
+
+                    <g id="prop-thermos">
+                      <path d="M 366 266 C 366 252 394 252 394 266" fill="none" stroke="#111623" stroke-width="6" stroke-linecap="round" />
+                      <rect x="356" y="268" width="48" height="24" rx="7" fill="#111623" />
+                      <rect x="360" y="290" width="40" height="8" fill="#323d59" />
+                      <rect x="346" y="296" width="68" height="114" rx="14" fill="oklch(0.50 0.12 186)" />
+                      <rect x="355" y="304" width="12" height="98" rx="6" fill="oklch(0.66 0.11 186)" />
+                      <rect x="346" y="336" width="68" height="22" fill="#FFFFFF" />
+                      <rect x="346" y="358" width="68" height="8" fill="#111623" />
+                    </g>
+
+                    <g id="prop-nb1">
+                      <rect x="540" y="458" width="64" height="144" rx="8" fill="oklch(0.52 0.13 186)" />
+                      <rect x="556" y="476" width="34" height="26" rx="4" fill="#FFFFFF" />
+                      <line x1="563" y1="485" x2="583" y2="485" stroke="#111623" stroke-width="3" stroke-linecap="round" />
+                      <line x1="563" y1="494" x2="577" y2="494" stroke="#111623" stroke-opacity="0.4" stroke-width="3" stroke-linecap="round" />
+                      <rect x="532" y="474" width="16" height="7" rx="3.5" fill="#111623" />
+                      <rect x="532" y="502" width="16" height="7" rx="3.5" fill="#111623" />
+                      <rect x="532" y="530" width="16" height="7" rx="3.5" fill="#111623" />
+                      <rect x="532" y="558" width="16" height="7" rx="3.5" fill="#111623" />
+                      <rect x="532" y="582" width="16" height="7" rx="3.5" fill="#111623" />
+                    </g>
+
+                    <g id="prop-nb2">
+                      <g transform="rotate(-7 654 602)">
+                        <rect x="616" y="452" width="62" height="150" rx="8" fill="oklch(0.48 0.18 275)" />
+                        <rect x="628" y="452" width="10" height="150" fill="oklch(0.60 0.16 275)" />
+                        <rect x="642" y="476" width="24" height="44" rx="4" fill="#FFFFFF" fill-opacity="0.92" />
+                        <circle cx="654" cy="498" r="5" fill="oklch(0.48 0.18 275)" />
+                        <rect x="609" y="472" width="15" height="6.5" rx="3.2" fill="#111623" />
+                        <rect x="609" y="504" width="15" height="6.5" rx="3.2" fill="#111623" />
+                        <rect x="609" y="536" width="15" height="6.5" rx="3.2" fill="#111623" />
+                        <rect x="609" y="568" width="15" height="6.5" rx="3.2" fill="#111623" />
+                      </g>
+                    </g>
+
+                    <g id="prop-bio">
+                      <path d="M 520 302 C 520 292 526 286 536 286 L 594 286 C 602 286 608 292 612 302 L 682 302 C 690 302 696 308 696 316 L 696 410 L 520 410 Z" fill="oklch(0.41 0.13 156)" />
+                      <g id="prop-page-a">
+                        <rect x="536" y="276" width="132" height="118" rx="6" fill="#FFFFFF" stroke="#d5dce8" stroke-width="2" />
+                        <line x1="554" y1="298" x2="642" y2="298" stroke="#111623" stroke-opacity="0.25" stroke-width="4" stroke-linecap="round" />
+                        <line x1="554" y1="314" x2="622" y2="314" stroke="#111623" stroke-opacity="0.18" stroke-width="4" stroke-linecap="round" />
+                      </g>
+                      <g id="prop-page-b">
+                        <rect x="550" y="286" width="130" height="110" rx="6" fill="#f9fafc" stroke="#d5dce8" stroke-width="2" />
+                        <rect x="566" y="302" width="38" height="12" rx="3" fill="oklch(0.62 0.16 68)" />
+                        <line x1="566" y1="326" x2="652" y2="326" stroke="#111623" stroke-opacity="0.22" stroke-width="4" stroke-linecap="round" />
+                      </g>
+                      <rect x="516" y="318" width="182" height="92" rx="10" fill="oklch(0.47 0.14 156)" />
+                      <text class="book-spine-label is-folder" x="536" y="360" fill="#FFFFFF">MATH 240</text>
+                      <text class="book-spine-sublabel" x="536" y="382" fill="#FFFFFF" fill-opacity="0.86">Linear Algebra</text>
+                    </g>
+
+                    <g id="prop-laptop">
+                      <rect x="336" y="640" width="136" height="134" rx="10" fill="#2b4acb" />
+                      <rect x="352" y="658" width="104" height="36" rx="6" fill="#EEF2FF" />
+                      <rect x="366" y="670" width="76" height="7" rx="3.5" fill="#2b4acb" fill-opacity="0.55" />
+                      <rect x="366" y="681" width="52" height="6" rx="3" fill="#2b4acb" fill-opacity="0.3" />
+                      <circle cx="404" cy="738" r="14" fill="#1E3A8A" />
+                      <circle cx="404" cy="738" r="6" fill="#FFFFFF" />
+                      <rect x="524" y="632" width="156" height="142" rx="12" fill="#d8e0ee" stroke="#111623" stroke-width="5" />
+                      <rect x="658" y="634" width="20" height="138" rx="6" fill="#111623" />
+                      <rect x="664" y="658" width="6" height="90" rx="3" fill="#475569" />
+                      <rect x="536" y="644" width="110" height="118" rx="6" fill="#e8edf6" />
+                      <rect x="580" y="690" width="22" height="26" rx="5" fill="#111623" />
+                      <circle cx="591" cy="703" r="3.5" fill="#38BDF8" />
+                    </g>
+
+                    <g id="impact-bursts" stroke="#38BDF8" stroke-width="4.5" stroke-linecap="round" opacity="0">
+                      <line x1="0" y1="-22" x2="0" y2="-38" />
+                      <line x1="18" y1="-16" x2="31" y2="-29" />
+                      <line x1="-18" y1="-16" x2="-31" y2="-29" />
+                    </g>
+                  </g>
+
+                  <g id="inside-door-hinge" opacity="0">
+                    <rect x="-128" y="208" width="400" height="608" rx="52" fill="#1a2234" stroke="#2c3854" stroke-width="3" />
+                    <rect x="-104" y="232" width="352" height="560" rx="36" fill="#252f47" />
+                    <rect x="-80" y="264" width="304" height="16" rx="8" fill="#1a2234" />
+                    <rect x="-80" y="744" width="304" height="16" rx="8" fill="#1a2234" />
+
+                    <g>
+                      <rect x="56" y="330" width="36" height="72" rx="10" fill="#d8e0ee" />
+                      <circle cx="74" cy="346" r="5" fill="#111623" />
+                      <path d="M 74 374 L 74 402 C 74 416 94 416 94 400" fill="none" stroke="#FFFFFF" stroke-width="10" stroke-linecap="round" />
+                    </g>
+
+                    <g id="prop-headphones" opacity="0">
+                      <g id="headphones-swing-pivot">
+                        <path d="M 18 470 C 18 394 130 394 130 470" fill="none" stroke="oklch(0.49 0.18 262)" stroke-width="18" stroke-linecap="round" />
+                        <path d="M 32 448 C 46 410 102 410 116 448" fill="none" stroke="oklch(0.66 0.15 262)" stroke-width="5" stroke-linecap="round" />
+                        <rect x="-2" y="460" width="34" height="58" rx="15" fill="#111623" />
+                        <rect x="18" y="468" width="16" height="42" rx="8" fill="oklch(0.55 0.13 186)" />
+                        <rect x="116" y="460" width="34" height="58" rx="15" fill="#111623" />
+                        <rect x="114" y="468" width="16" height="42" rx="8" fill="oklch(0.55 0.13 186)" />
+                      </g>
+                    </g>
+
+                    <g id="prop-sticky-note" opacity="0">
+                      <rect x="26" y="574" width="108" height="108" rx="4" fill="#111623" fill-opacity="0.28" />
+                      <path d="M 20 568 L 128 568 L 128 650 L 102 676 L 20 676 Z" fill="#fde047" />
+                      <rect x="20" y="568" width="108" height="16" fill="#facc15" />
+                      <path d="M 102 676 L 102 650 L 128 650 Z" fill="#eab308" />
+                      <path d="M 42 612 L 54 624 L 78 598" fill="none" stroke="#111623" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" />
+                      <polygon points="98,600 101,608 110,608 103,613 106,622 98,617 90,622 93,613 86,608 95,608" fill="#111623" />
+                      <line x1="40" y1="644" x2="88" y2="644" stroke="#111623" stroke-opacity="0.4" stroke-width="4.5" stroke-linecap="round" />
+                      <line x1="40" y1="658" x2="72" y2="658" stroke="#111623" stroke-opacity="0.3" stroke-width="4.5" stroke-linecap="round" />
+                    </g>
+
+                    <rect x="262" y="294" width="18" height="44" rx="6" fill="#323d59" />
+                    <rect x="262" y="686" width="18" height="44" rx="6" fill="#323d59" />
+                  </g>
+
+                  <g id="front-door-hinge">
+                    <rect id="door-edge-strip" x="742" y="220" width="14" height="584" rx="6" fill="#3b496b" opacity="0.65" />
+                    <rect id="door-body" x="272" y="208" width="480" height="608" rx="64" fill="#182032" stroke="#2f3d5c" stroke-width="2" />
+                    <rect id="vent-1" x="352" y="292" width="320" height="32" rx="16" fill="#303d59" />
+                    <rect id="vent-2" x="352" y="352" width="320" height="32" rx="16" fill="#27324a" />
+                    <rect id="vent-3" x="352" y="412" width="220" height="32" rx="16" fill="#212a3f" />
+                    <rect id="archive-box" x="352" y="544" width="212" height="176" rx="28" fill="#1e273b" />
+                    <rect id="archive-line-1" x="384" y="584" width="148" height="22" rx="11" fill="#313e5b" />
+                    <rect id="archive-line-2" x="384" y="628" width="112" height="22" rx="11" fill="#29344e" />
+                    <rect id="archive-line-3" x="384" y="672" width="132" height="22" rx="11" fill="#232d44" />
+
+                    <g>
+                      <circle id="dial-lock-pulse" cx="644" cy="576" r="72" fill="none" stroke="#38BDF8" stroke-width="6" opacity="0" />
+                      <g id="dial-tick-sparks" stroke="#38BDF8" stroke-width="5" stroke-linecap="round" opacity="0">
+                        <line x1="644" y1="484" x2="644" y2="498" />
+                        <line x1="690" y1="496" x2="682" y2="508" />
+                        <line x1="598" y1="496" x2="606" y2="508" />
+                      </g>
+                      <rect id="morph-latch-body" x="616" y="536" width="56" height="156" rx="28" fill="#334263" stroke="#f7f8fb" stroke-width="0" />
+                      <g id="dial-wheel-group" opacity="0">
+                        <polygon points="644,515 636,527 652,527" fill="#38BDF8" />
+                        <g id="dial-rotor">
+                          <line x1="644" y1="528" x2="644" y2="544" stroke="#FFFFFF" stroke-width="5" stroke-linecap="round" />
+                          <line x1="668" y1="534" x2="661" y2="545" stroke="#FFFFFF" stroke-opacity="0.65" stroke-width="4" stroke-linecap="round" />
+                          <line x1="686" y1="552" x2="675" y2="559" stroke="#FFFFFF" stroke-opacity="0.65" stroke-width="4" stroke-linecap="round" />
+                          <line x1="692" y1="576" x2="678" y2="576" stroke="#FFFFFF" stroke-width="5" stroke-linecap="round" />
+                          <line x1="686" y1="600" x2="675" y2="593" stroke="#FFFFFF" stroke-opacity="0.65" stroke-width="4" stroke-linecap="round" />
+                          <line x1="668" y1="618" x2="661" y2="607" stroke="#FFFFFF" stroke-opacity="0.65" stroke-width="4" stroke-linecap="round" />
+                          <line x1="644" y1="624" x2="644" y2="610" stroke="#FFFFFF" stroke-width="5" stroke-linecap="round" />
+                          <line x1="620" y1="618" x2="627" y2="607" stroke="#FFFFFF" stroke-opacity="0.65" stroke-width="4" stroke-linecap="round" />
+                          <line x1="602" y1="600" x2="613" y2="593" stroke="#FFFFFF" stroke-opacity="0.65" stroke-width="4" stroke-linecap="round" />
+                          <line x1="596" y1="576" x2="610" y2="576" stroke="#FFFFFF" stroke-width="5" stroke-linecap="round" />
+                          <line x1="602" y1="552" x2="613" y2="559" stroke="#FFFFFF" stroke-opacity="0.65" stroke-width="4" stroke-linecap="round" />
+                          <line x1="620" y1="534" x2="627" y2="545" stroke="#FFFFFF" stroke-opacity="0.65" stroke-width="4" stroke-linecap="round" />
+                        </g>
+                      </g>
+                      <circle id="morph-latch-pin" cx="644" cy="576" r="12" fill="#f7f8fb" />
+                    </g>
+                  </g>
+                </g>
+              </g>
+
+              <g id="flight-trails-layer" filter="url(#trail-glow)" opacity="0" pointer-events="none">
+                <path id="trail-engl" d="M 204 128 Q 338 80 490 282" fill="none" stroke="url(#trail-amber)" stroke-width="10" stroke-linecap="round" />
+                <path id="trail-psyc" d="M 190 228 Q 324 144 490 298" fill="none" stroke="url(#trail-orchid)" stroke-width="10" stroke-linecap="round" />
+                <path id="trail-arth" d="M 206 412 Q 338 446 489 316" fill="none" stroke="url(#trail-cobalt)" stroke-width="10" stroke-linecap="round" />
+                <path id="trail-bio" d="M 748 112 Q 674 98 576 218" fill="none" stroke="url(#trail-alpine)" stroke-width="10" stroke-linecap="round" />
+                <path id="trail-nb" d="M 752 324 Q 678 242 575 296" fill="none" stroke="url(#trail-cobalt)" stroke-width="10" stroke-linecap="round" />
+              </g>
+
+              <g id="svg-wordmark-root" opacity="0" transform="translate(480,392) scale(1.38) translate(-480,-392)">
+                <g id="sig-group">
+                  <path
+                    id="sig-stroke-l"
+                    d="M 417 356 C 414 369 410 381 408 389 C 407 392 410 393 416 392.5 C 423 392 428.5 390.5 433 388"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="3.35"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  />
+                  <path
+                    id="sig-stroke-o"
+                    d="M 454 375.2 C 451.2 371.2 442 370.6 438.2 376.6 C 434.4 382.6 436.8 391.8 444.8 392.5 C 452.6 393.2 458.4 385.6 456.4 378.8 C 455.9 377.3 455.4 377.2 454 375.2"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="3.35"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  />
+                  <path
+                    id="sig-stroke-cker"
+                    d="M 477.5 373.5 C 474 370 465.8 371 463.2 377 C 460.2 383.5 463.2 392 470.8 392.5 C 476.8 393 482 387.5 485.5 380 C 490.2 370 495.2 357.5 494.2 354 C 493 351 488.8 352.5 487.2 358.8 C 484.6 369 483.2 381 482.2 392 C 483.6 385 485.4 379 488.4 375.5 C 492.4 371 499.2 371.5 499.2 376.5 C 499.2 380.5 494 382.5 488.4 382.5 C 493 384 496.5 391.5 501.6 392 C 505.2 392.2 508.2 389.5 511.2 385.5 C 515.4 382.5 524 379.5 524 374.5 C 524 370.5 516.5 370 512.4 375 C 508.4 380.5 509.8 391.5 518 392.5 C 524 393 529.2 388.5 532.8 381.5 C 534.3 378.5 535.3 374.5 535.8 372 C 534.8 378.5 533.8 385.5 532.8 392 C 534.3 385 536.3 379.5 538.8 375.5 C 542 371.5 546.8 370.5 551 372.5"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="3.35"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  />
+                </g>
+                <path
+                  id="sig-flourish"
+                  d="M 410 404.5 Q 480 401.2 550 404.2"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.9"
+                  stroke-linecap="round"
+                />
+              </g>
+            </svg>
+          </div>
+
+          <div class="locker-guide-col">
+            <h2>From cluttered tabs to a locker you own.</h2>
+
+            <ol class="locker-progress-rail" aria-label="How Locker works">
+              <li>
+                <button
+                  type="button"
+                  class="rail-step is-active"
+                  data-loop-step="open"
+                  aria-current="step"
+                >
+                  <span class="rail-step-bar" aria-hidden="true"><span data-step-fill="open"></span></span>
+                  <span class="rail-step-body">
+                    <strong>1. Connect Canvas</strong>
+                    <span>Sign in once with your regular school login. Strictly view-only, with zero school IT setup.</span>
+                  </span>
+                </button>
+              </li>
+              <li>
+                <button
+                  type="button"
+                  class="rail-step"
+                  data-loop-step="pack"
+                >
+                  <span class="rail-step-bar" aria-hidden="true"><span data-step-fill="pack"></span></span>
+                  <span class="rail-step-body">
+                    <strong>2. Pack every semester</strong>
+                    <span>Hidden PDFs, lecture slides, readings, and graded rubrics settle onto offline shelves.</span>
+                  </span>
+                </button>
+              </li>
+              <li>
+                <button
+                  type="button"
+                  class="rail-step"
+                  data-loop-step="lock"
+                >
+                  <span class="rail-step-bar" aria-hidden="true"><span data-step-fill="lock"></span></span>
+                  <span class="rail-step-body">
+                    <strong>3. Kept private on your laptop</strong>
+                    <span>Your sign-in stays private on your laptop while every class stays yours after graduation.</span>
+                  </span>
+                </button>
+              </li>
+            </ol>
+          </div>
+        </div>
+      </section>
+
+      <section class="app-finale-section" id="app-preview">
+        <div class="section-shell">
+          <div class="finale-header">
+            <h2>One calm desktop app, backed by plain folders.</h2>
+            <p>
+              Browse active courses and past semesters in Paper or Midnight mode, open your files directly in Finder or File Explorer, or export a study pack to Gemini Notebook.
+            </p>
+          </div>
+
+          <figure class="app-window finale-app-window" data-scroll-settle>
+            <div class="app-window-bar">
+              <div class="window-traffic" aria-hidden="true">
+                <span></span><span></span><span></span>
+              </div>
+              <span class="window-title">Locker · Desktop Workspace</span>
+              <div class="window-ink-bar">
+                <span class="ink-bar-label" data-accent-label>Cobalt Ink</span>
+                <fieldset class="ink-swatches" aria-label="Preview Locker ink palette">
+                  <label class="ink-swatch" data-swatch="cobalt" title="Cobalt Ink">
+                    <input type="radio" name="site-accent" value="cobalt" checked aria-label="Cobalt Ink" />
+                    <span></span>
+                  </label>
+                  <label class="ink-swatch" data-swatch="indigo" title="Iris Violet">
+                    <input type="radio" name="site-accent" value="indigo" aria-label="Iris Violet" />
+                    <span></span>
+                  </label>
+                  <label class="ink-swatch" data-swatch="forest" title="Botanical Pine">
+                    <input type="radio" name="site-accent" value="forest" aria-label="Botanical Pine" />
+                    <span></span>
+                  </label>
+                  <label class="ink-swatch" data-swatch="slate" title="Graphite Ink">
+                    <input type="radio" name="site-accent" value="slate" aria-label="Graphite Ink" />
+                    <span></span>
+                  </label>
+                </fieldset>
+              </div>
+            </div>
+            <div class="app-window-screen">
+              <img
+                id="dashboard-preview-img"
+                src="./assets/hero-dashboard-light.png"
+                alt="Locker desktop workspace showing active Canvas courses, past semesters, and instant search"
+                width="2560"
+                height="1640"
+                loading="lazy"
+                decoding="async"
+              />
+            </div>
+          </figure>
+
+          <div class="finale-two-col">
+            <div class="finale-col">
+              <h3>Plain folders on your laptop</h3>
+              <p>
+                Every class lives in your Documents/Locker folder as readable notes and original PDFs. Reorganize by semester, class, or school anytime without re-downloading.
+              </p>
+              <div class="mini-folder-strip" aria-label="Example folder path">
+                <span>Documents / Locker / Fall 2026 / CS 101 / Lecture 01 - Memory &amp; Pointers.pdf</span>
+                <span>Documents / Locker / Fall 2026 / CS 101 / HW 01 - Graded Copy.pdf</span>
+              </div>
+            </div>
+
+            <div class="finale-col">
+              <h3>1-click Gemini Notebook export</h3>
+              <p>
+                Package lectures, rubrics, class Q&amp;A, your work, and code notebooks sized automatically for your Gemini plan. Export an offline study folder for any school .edu account or upload directly on personal Gmail accounts.
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="features-section" id="features" aria-labelledby="features-heading">
+        <div class="section-shell">
+          <div class="features-header-row">
+            <div class="features-header">
+              <h2 id="features-heading">Everything you need for finals and beyond.</h2>
+              <p>
+                Built for real college semesters on Canvas, with room for the other class tools you use.
+              </p>
+            </div>
+
+            <div class="story-rail-controls" aria-label="Scroll feature cards">
+              <button
+                type="button"
+                class="rail-arrow-btn"
+                data-story-prev
+                aria-label="Previous feature"
+                disabled
+              >
+                <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true">
+                  <path
+                    d="M12.5 4.5 7 10l5.5 5.5"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.8"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  />
+                </svg>
+              </button>
+              <button
+                type="button"
+                class="rail-arrow-btn"
+                data-story-next
+                aria-label="Next feature"
+              >
+                <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true">
+                  <path
+                    d="M7.5 4.5 13 10l-5.5 5.5"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.8"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  />
+                </svg>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div
+          class="story-rail-track"
+          data-story-track
+          tabindex="0"
+          role="region"
+          aria-label="Locker feature highlights"
+        >
+          <article class="story-card">
+            <div class="story-canvas story-canvas-editorial" aria-hidden="true">
+              <div class="story-mini-head">
+                <span>CS 101 · Week 6 Syllabus</span>
+                <span class="story-accent-note">3 files rescued</span>
+              </div>
+              <ul class="story-mini-list">
+                <li>
+                  <span>Week 6 Lecture Slides.pdf</span>
+                  <svg viewBox="0 0 16 16" width="14" height="14"><path d="M3.2 8.4 6.4 11.4 12.8 4.8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                </li>
+                <li>
+                  <span>Memory Hierarchy Reading.pdf</span>
+                  <svg viewBox="0 0 16 16" width="14" height="14"><path d="M3.2 8.4 6.4 11.4 12.8 4.8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                </li>
+                <li>
+                  <span>Midterm Review Handout.pdf</span>
+                  <svg viewBox="0 0 16 16" width="14" height="14"><path d="M3.2 8.4 6.4 11.4 12.8 4.8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                </li>
+              </ul>
+            </div>
+            <div class="story-caption">
+              <h3>Rescues hidden Canvas files</h3>
+              <p>Pulls slides, handouts, and linked readings even when the Files tab is hidden.</p>
+            </div>
+          </article>
+
+          <article class="story-card">
+            <div class="story-canvas story-canvas-photo">
+              <img
+                src="./assets/my-work-split.png"
+                alt="Locker split view showing assignment prompt beside graded work and rubric feedback"
+                width="2560"
+                height="1640"
+                loading="lazy"
+                decoding="async"
+              />
+            </div>
+            <div class="story-caption">
+              <h3>Connects your other class tools</h3>
+              <p>Brings graded work and TA feedback beside Canvas, starting with Gradescope with more on the way.</p>
+            </div>
+          </article>
+
+          <article class="story-card">
+            <div class="story-canvas story-canvas-editorial" aria-hidden="true">
+              <div class="story-mini-search">
+                <svg viewBox="0 0 20 20" width="15" height="15">
+                  <circle cx="8.5" cy="8.5" r="5.5" fill="none" stroke="currentColor" stroke-width="1.7" />
+                  <line x1="12.7" y1="12.7" x2="17" y2="17" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" />
+                </svg>
+                <span class="story-search-term">sleep consolidation</span>
+                <span class="story-accent-note">&#8984;K</span>
+              </div>
+              <ul class="story-mini-list story-mini-hits">
+                <li>
+                  <strong>PSYC 101 · Week 4 Reading</strong>
+                  <span>Slow-wave <mark>sleep consolidation</mark> replays seminar notes</span>
+                </li>
+                <li>
+                  <strong>BIO 114 · Lab Discussion</strong>
+                  <span>Professor note linking <mark>sleep</mark> replay to recall</span>
+                </li>
+              </ul>
+            </div>
+            <div class="story-caption">
+              <h3>Instant search across every term</h3>
+              <p>Press &#8984;K to jump straight to any slide, reading, doc, or note across four years.</p>
+            </div>
+          </article>
+
+          <article class="story-card">
+            <div class="story-canvas story-canvas-photo">
+              <img
+                src="./assets/course-hub-reader-split.png"
+                alt="Locker Course Hub reader displaying lecture slides right beside course modules"
+                width="2560"
+                height="1640"
+                loading="lazy"
+                decoding="async"
+              />
+            </div>
+            <div class="story-caption">
+              <h3>Read everything in one calm app</h3>
+              <p>Open slides, clean web articles, spreadsheets, notebooks, and class media offline.</p>
+            </div>
+          </article>
+
+          <article class="story-card">
+            <div class="story-canvas story-canvas-photo story-canvas-center">
+              <img
+                src="./assets/gemini-notebook-modal.png"
+                alt="Locker Gemini Notebook study pack export window with plan size summary"
+                width="2560"
+                height="1640"
+                loading="lazy"
+                decoding="async"
+              />
+            </div>
+            <div class="story-caption">
+              <h3>Ready for Gemini Notebook</h3>
+              <p>Bundle a class or midterm modules into study packs sized for your Gemini plan.</p>
+            </div>
+          </article>
+
+          <article class="story-card">
+            <div class="story-canvas story-canvas-editorial" aria-hidden="true">
+              <div class="story-mini-head">
+                <span>Active semester updates</span>
+                <span class="story-accent-note">Checked just now</span>
+              </div>
+              <ul class="story-mini-list">
+                <li>
+                  <span>Fall 2026 · CS 101</span>
+                  <span class="story-accent-note">2 new slides</span>
+                </li>
+                <li>
+                  <span>Fall 2026 · PHIL 204</span>
+                  <span class="story-accent-note">Up to date</span>
+                </li>
+                <li>
+                  <span>Spring 2026 · MATH 240</span>
+                  <span class="story-muted-note">Saved safely</span>
+                </li>
+              </ul>
+            </div>
+            <div class="story-caption">
+              <h3>Updates quietly all semester</h3>
+              <p>Refreshes active classes automatically and spots new courses without touching past terms.</p>
+            </div>
+          </article>
+
+          <article class="story-card">
+            <div class="story-canvas story-canvas-editorial" aria-hidden="true">
+              <div class="story-mini-head">
+                <span>Documents / Locker</span>
+                <span class="story-accent-note">Strictly view-only</span>
+              </div>
+              <ul class="story-mini-tree">
+                <li class="st-0">
+                  <svg viewBox="0 0 16 16" width="14" height="14"><path d="M2 3.8h4.2l1.3 1.5H14v7H2Z" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linejoin="round"/></svg>
+                  <span>Fall 2026 / CS 101 · Intro to Systems</span>
+                </li>
+                <li class="st-1">
+                  <svg viewBox="0 0 16 16" width="14" height="14"><path d="M4 2.4h5.2L12.5 5.6v8H4Z" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linejoin="round"/></svg>
+                  <span>Lecture 01 - Memory &amp; Pointers.pdf</span>
+                </li>
+                <li class="st-1">
+                  <svg viewBox="0 0 16 16" width="14" height="14"><path d="M8 2.2 3.4 4.1v3.7c0 3 1.9 5.3 4.6 6.1 2.7-.8 4.6-3.1 4.6-6.1V4.1L8 2.2Z" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linejoin="round"/></svg>
+                  <span>100% on your laptop · Sample classes built in</span>
+                </li>
+              </ul>
+            </div>
+            <div class="story-caption">
+              <h3>Plain folders &amp; view-only privacy</h3>
+              <p>Normal folders in Finder or Explorer, strictly view-only, with sample classes ready to explore.</p>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <section class="closing-download-stage" id="download">
+        <div class="closing-aurora-wash" aria-hidden="true"></div>
+        <canvas class="ambient-particles" data-particles="closing" aria-hidden="true"></canvas>
+
+        <div class="closing-inner">
+          <h2>Bring every semester home tonight.</h2>
+          <p class="closing-subtitle">
+            Free for Mac, Windows, and Linux. Open the app and explore sample classes right away before you even sign in.
+          </p>
+
+          <div class="closing-cta-group">
+            <a
+              class="primary-download-btn"
+              data-primary-download
+              href="https://github.com/dedding5351/locker/releases/download/v0.1.0/Locker_0.1.0_aarch64.dmg"
+            >
+              <span data-primary-download-label>Download for Mac</span>
+            </a>
+
+            <p class="cta-subline" data-desktop-links>
+              Other platforms:
+              <a
+                data-dl-link="macArm"
+                href="https://github.com/dedding5351/locker/releases/download/v0.1.0/Locker_0.1.0_aarch64.dmg"
+                >Mac (Apple Silicon)</a
+              >
+              &middot;
+              <a
+                data-dl-link="macIntel"
+                href="https://github.com/dedding5351/locker/releases/download/v0.1.0/Locker_0.1.0_x64.dmg"
+                >Mac (Intel)</a
+              >
+              &middot;
+              <a
+                data-dl-link="winExe"
+                href="https://github.com/dedding5351/locker/releases/download/v0.1.0/Locker_0.1.0_x64-setup.exe"
+                >Windows</a
+              >
+              &middot;
+              <a
+                data-dl-link="linuxAppImage"
+                href="https://github.com/dedding5351/locker/releases/download/v0.1.0/Locker_0.1.0_amd64.AppImage"
+                >Linux</a
+              >
+            </p>
+            <p class="cta-subline" data-mobile-download-note hidden>
+              Free desktop app for Mac, Windows, and Linux. Open this page on your laptop to download.
+            </p>
+          </div>
+
+          <div class="first-open-guide">
+            <div class="guide-header-row">
+              <h3 class="guide-heading">Opening Locker for the first time</h3>
+              <fieldset class="segmented-switch" aria-label="First-open platform guide">
+                <label class="seg-item">
+                  <input type="radio" name="first-open-os" value="mac" checked />
+                  <span>Mac</span>
+                </label>
+                <label class="seg-item">
+                  <input type="radio" name="first-open-os" value="windows" />
+                  <span>Windows</span>
+                </label>
+              </fieldset>
+            </div>
+
+            <div class="guide-panels-stack">
+              <ol class="guide-steps is-active" data-guide-panel="mac" aria-hidden="false">
+                <li>Open the downloaded file and drag <strong>Locker</strong> into <strong>Applications</strong>.</li>
+                <li>
+                  If your Mac asks before opening Locker the first time, open
+                  <strong>System Settings &rarr; Privacy &amp; Security</strong>, scroll to Locker, and click <strong>Open Anyway</strong>.
+                </li>
+              </ol>
+
+              <ol class="guide-steps" data-guide-panel="windows" aria-hidden="true">
+                <li>Open the Locker installer from <strong>Downloads</strong>.</li>
+                <li>If Windows asks before opening, click <strong>More info</strong> and then <strong>Run anyway</strong>.</li>
+              </ol>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="footer-inner">
+        <div class="footer-brand">
+          <img src="./assets/logo.svg" alt="" width="22" height="22" />
+          <span>Locker &middot; Built for students. Not affiliated with Canvas or other school platforms.</span>
+        </div>
+        <nav class="footer-links" aria-label="Footer">
+          <a
+            data-release-page-link
+            href="https://github.com/dedding5351/locker/releases/tag/v0.1.0"
+            target="_blank"
+            rel="noopener noreferrer"
+            >Releases</a
+          >
+          <a
+            href="https://github.com/dedding5351/locker"
+            target="_blank"
+            rel="noopener noreferrer"
+            >GitHub</a
+          >
+          <a
+            href="https://github.com/dedding5351/locker/blob/main/LICENSE"
+            target="_blank"
+            rel="noopener noreferrer"
+            >License</a
+          >
+          <a href="#top">Back to top</a>
+        </nav>
+      </div>
+    </footer>
+
+    <script type="module" src="./app.js"></script>
+  </body>
+</html>

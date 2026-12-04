@@ -1,0 +1,50 @@
+name: Site CI
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "site/**"
+      - "docs/assets/**"
+      - "vercel.json"
+      - ".github/workflows/site-ci.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "site/**"
+      - "docs/assets/**"
+      - "vercel.json"
+      - ".github/workflows/site-ci.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-verify:
+    name: Build & Verify Site
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Stage static site artifact
+        run: node site/scripts/build.mjs
+
+      - name: Verify staged artifact and scripts
+        run: |
+          for required in index.html styles.css app.js assets/logo.svg shared/gathering-animatic.js shared/particles.js; do
+            test -f "site/dist/${required}"
+          done
+          node --check site/dist/app.js
+          for script in site/dist/shared/*.js; do
+            node --check "${script}"
+          done

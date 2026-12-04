@@ -87,7 +87,7 @@
     "@vitejs/plugin-react": "^4.5.0",
     "eslint": "^9.39.0",
     "eslint-config-prettier": "^10.1.9",
-    "eslint-plugin-react-hooks": "^5.2.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
     "globals": "^17.14.0",
     "jsdom": "^26.1.0",
     "prettier": "^3.10.1",

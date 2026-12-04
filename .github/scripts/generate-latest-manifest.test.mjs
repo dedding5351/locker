@@ -247,6 +247,7 @@ describe("buildManifest & CLI integration", () => {
         "https://github.com/dedding5351/locker/releases/download/v0.2.0/SHA256SUMS.txt",
       );
       assert.equal(manifest.isSigned, false);
+      assert.equal(manifest.isPrerelease, false);
 
       assert.deepEqual(Object.keys(manifest.platforms), [
         "darwin-aarch64",
@@ -327,7 +328,7 @@ describe("buildManifest & CLI integration", () => {
     });
   });
 
-  it("supports generateManifestFile with isSigned override", () => {
+  it("supports generateManifestFile with isSigned and isPrerelease overrides and tag inference", () => {
     withTempDir((tmpDir) => {
       const assetsDir = path.join(tmpDir, "assets");
       fs.mkdirSync(assetsDir);
@@ -341,11 +342,20 @@ describe("buildManifest & CLI integration", () => {
         changelogPath: path.join(tmpDir, "missing.md"),
         outputPath,
         isSigned: true,
+        isPrerelease: true,
         pubDate: "2026-12-10T00:00:00Z",
       });
 
       assert.equal(manifest.isSigned, true);
+      assert.equal(manifest.isPrerelease, true);
       assert.ok(fs.existsSync(outputPath));
+
+      const inferredBeta = buildManifest({
+        tag: "v0.3.0-beta.1",
+        assetsDir,
+        pubDate: "2026-12-10T00:00:00Z",
+      });
+      assert.equal(inferredBeta.isPrerelease, true);
     });
   });
 });

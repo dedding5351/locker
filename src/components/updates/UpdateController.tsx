@@ -166,7 +166,9 @@ export function UpdateController({
         const versionLabel =
           normalizeVersionString(release.version) ?? release.version;
         toast(`Locker v${versionLabel} is available`, {
-          description: "New features and fixes are ready to download.",
+          description: release.isPrerelease
+            ? "A new pre-release is ready to download."
+            : "New features and fixes are ready to download.",
           duration: 12000,
           action: {
             label: "View Update",

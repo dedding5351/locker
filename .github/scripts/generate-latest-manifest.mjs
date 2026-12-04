@@ -228,9 +228,12 @@ export function buildManifest({
   changelogContent = "",
   pubDate,
   isSigned = false,
+  isPrerelease,
   name,
 }) {
   const { tagName, version } = normalizeTagAndVersion(tag);
+  const resolvedIsPrerelease =
+    typeof isPrerelease === "boolean" ? isPrerelease : version.includes("-");
   const cleanRepo = String(repo || DEFAULT_REPO)
     .trim()
     .replace(/^\/+|\/+$/g, "");
@@ -319,6 +322,7 @@ export function buildManifest({
     releaseUrl,
     checksumsUrl,
     isSigned: Boolean(isSigned),
+    isPrerelease: Boolean(resolvedIsPrerelease),
     platforms,
   };
 }
@@ -335,6 +339,7 @@ export function generateManifestFile({
   outputPath = "latest.json",
   pubDate,
   isSigned = false,
+  isPrerelease,
   name,
 }) {
   const hasChecksumsFile = Boolean(checksumsPath && fs.existsSync(checksumsPath));
@@ -355,6 +360,7 @@ export function generateManifestFile({
     changelogContent,
     pubDate,
     isSigned,
+    isPrerelease,
     name,
   });
 
@@ -393,6 +399,9 @@ function parseCliArgs(argv) {
     outputPath: "latest.json",
     pubDate: undefined,
     isSigned: parseBoolFlag(process.env.LOCKER_RELEASE_SIGNED || "false"),
+    isPrerelease: process.env.LOCKER_RELEASE_PRERELEASE
+      ? parseBoolFlag(process.env.LOCKER_RELEASE_PRERELEASE)
+      : undefined,
     name: undefined,
   };
 
@@ -431,6 +440,9 @@ function parseCliArgs(argv) {
       case "--signed":
         options.isSigned = parseBoolFlag(next());
         break;
+      case "--prerelease":
+        options.isPrerelease = parseBoolFlag(next());
+        break;
       case "--name":
         options.name = next();
         break;
@@ -449,6 +461,7 @@ function parseCliArgs(argv) {
             "  --output <file>       Output JSON path (default: latest.json)",
             "  --pub-date <iso8601>  Override release publish timestamp (UTC ISO-8601)",
             "  --signed <bool>       Whether installers are code-signed (default: false)",
+            "  --prerelease <bool>   Whether this release is a pre-release (default: inferred from tag)",
             "  --name <string>       Override release display name (default: Locker v<version>)",
           ].join("\n"),
         );

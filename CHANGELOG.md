@@ -5,6 +5,21 @@ All notable changes to **Locker** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.1.3] - 2026-12-04
+
+### Fixed
+
+- **In-App Update Checker Pre-Release Discovery:**
+  - Switched primary release discovery in `src-tauri/src/updater.rs` from `/releases/latest` (which excludes GitHub pre-releases and returned HTTP `404` when only pre-releases were published) to `GET /repos/dedding5351/locker/releases?per_page=10`, filtering out drafts and selecting the highest valid SemVer published release.
+  - Enriched newer releases with their attached per-release `latest.json` manifest (preserving SHA-256 checksums, platform installers, and changelog notes) while propagating GitHub's `prerelease` status and falling back to GitHub API assets or `/releases/latest/download/latest.json` on missing manifests or API rate limits.
+  - Aligned SemVer version comparison (`is_newer_version`) with SemVer 2.0.0 precedence so newer pre-releases are surfaced while downgrades remain ignored.
+
+### Added
+
+- **Pre-Release Badges & Manifest Metadata:**
+  - Added `isPrerelease` to `ReleaseInfo`, `latest.json`, `.github/scripts/generate-latest-manifest.mjs`, and `.github/workflows/release.yml`.
+  - Displayed a **Pre-release** badge in **Settings → About & Updates** and `UpdateModal`, along with pre-release-aware startup notification copy.
+
 ## [0.1.2] - 2026-12-04
 
 ### Fixed
@@ -75,6 +90,7 @@ Initial open-source release of **Locker** — a lightweight, local-first desktop
   - Envelope-encrypted credential storage (`XChaCha20-Poly1305` + OS Keychain under `io.github.dedding5351.locker`), sandboxed `locker-asset` protocol isolated to the `"main"` WebView, SSRF + DNS-rebinding guards, executable open-in-default-app denylist, and ZIP XML decompression caps.
   - Cross-platform GitHub Actions CI, multi-platform release packaging workflow with `SHA256SUMS.txt`, Dependabot, issue/PR templates, `SECURITY.md`, `CODE_OF_CONDUCT.md`, `THIRD_PARTY_NOTICES.md`, and public `docs/` guides.
 
+[0.1.3]: https://github.com/dedding5351/locker/compare/v0.1.2...v0.1.3
 [0.1.2]: https://github.com/dedding5351/locker/compare/v0.1.1...v0.1.2
 [0.1.1]: https://github.com/dedding5351/locker/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/dedding5351/locker/releases/tag/v0.1.0

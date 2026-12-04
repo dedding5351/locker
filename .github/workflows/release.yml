@@ -173,13 +173,17 @@ jobs:
           cat SHA256SUMS.txt
 
       - name: Generate latest.json update manifest
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
+          IS_PRERELEASE="$(gh release view "${{ github.ref_name }}" --json isPrerelease -q .isPrerelease 2>/dev/null || echo false)"
           node .github/scripts/generate-latest-manifest.mjs \
             --tag "${{ github.ref_name }}" \
             --repo "${{ github.repository }}" \
             --assets-dir release-assets \
             --checksums SHA256SUMS.txt \
             --changelog CHANGELOG.md \
+            --prerelease "${IS_PRERELEASE}" \
             --output latest.json
           cat latest.json
 

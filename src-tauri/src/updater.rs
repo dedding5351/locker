@@ -30,8 +30,8 @@ pub const NOTICES_URL: &str =
 
 pub const DEFAULT_MANIFEST_URL: &str =
     "https://github.com/dedding5351/locker/releases/latest/download/latest.json";
-pub const DEFAULT_GITHUB_API_LATEST_URL: &str =
-    "https://api.github.com/repos/dedding5351/locker/releases/latest";
+pub const DEFAULT_GITHUB_API_RELEASES_URL: &str =
+    "https://api.github.com/repos/dedding5351/locker/releases?per_page=10";
 
 pub const UPDATE_CHECK_THROTTLE_HOURS: i64 = 24;
 const HTTP_TIMEOUT_SECS: u64 = 10;
@@ -107,6 +107,8 @@ pub struct ReleaseInfo {
     pub recommended_asset: Option<ReleaseAssetOption>,
     pub alternate_assets: Vec<ReleaseAssetOption>,
     pub is_signed: bool,
+    #[serde(default)]
+    pub is_prerelease: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -325,7 +327,8 @@ fn parse_semver(raw: &str) -> Option<SemVer> {
 /// Returns `true` if `candidate` represents a strictly newer release than `current`.
 ///
 /// - Accepts optional leading `v`/`V` and trims surrounding whitespace.
-/// - Ignores prerelease candidates (e.g. `0.2.0-beta.1`) when `current` is a stable release.
+/// - Includes prerelease candidates (e.g. `0.2.0-beta.1` is newer than `0.1.1`, while
+///   `0.2.0-beta.1` is not newer than `0.2.0` per SemVer 2.0.0 precedence).
 /// - Supports prerelease-to-prerelease and prerelease-to-stable upgrades cleanly.
 /// - Never panics on malformed strings (returns `false`).
 pub fn is_newer_version(current: &str, candidate: &str) -> bool {
@@ -335,9 +338,6 @@ pub fn is_newer_version(current: &str, candidate: &str) -> bool {
     let Some(cand) = parse_semver(candidate) else {
         return false;
     };
-    if !cur.is_prerelease() && cand.is_prerelease() {
-        return false;
-    }
     cand > cur
 }
 
@@ -505,6 +505,8 @@ struct LatestManifest {
     checksums_url: Option<String>,
     #[serde(default, alias = "is_signed")]
     is_signed: Option<bool>,
+    #[serde(default, alias = "is_prerelease", alias = "prerelease")]
+    is_prerelease: Option<bool>,
     #[serde(default)]
     platforms: HashMap<String, ManifestPlatformEntry>,
 }
@@ -659,6 +661,8 @@ fn parse_manifest_release(bytes: &[u8], platform_key: &str) -> Result<ReleaseInf
     let checksums_url =
         clean_opt_string(manifest.checksums_url).and_then(|u| validate_release_url(&u));
     let is_signed = manifest.is_signed.unwrap_or(false);
+    let is_prerelease =
+        manifest.is_prerelease.unwrap_or(false) || is_prerelease_version(&normalized_version);
 
     let (recommended_asset, alternate_assets) =
         if let Some(entry) = manifest.platforms.get(platform_key) {
@@ -699,6 +703,7 @@ fn parse_manifest_release(bytes: &[u8], platform_key: &str) -> Result<ReleaseInf
         recommended_asset,
         alternate_assets,
         is_signed,
+        is_prerelease,
     })
 }
 
@@ -755,22 +760,21 @@ fn github_asset_rules_for_platform(platform_key: &str) -> &'static [SuffixRule] 
 
 struct ParsedGithubRelease {
     release: ReleaseInfo,
-    draft: bool,
+    semver: SemVer,
     prerelease: bool,
+    manifest_asset_url: Option<String>,
 }
 
-fn parse_github_api_release(
-    bytes: &[u8],
+fn parse_github_release_entry(
+    gh: GithubReleaseResponse,
     platform_key: &str,
+    allow_loopback_http: bool,
 ) -> Result<ParsedGithubRelease, String> {
-    let gh: GithubReleaseResponse = serde_json::from_slice(bytes)
-        .map_err(|_| "GitHub release metadata could not be parsed.".to_string())?;
-
     let tag_name = gh.tag_name.trim().to_string();
     let normalized_version = normalize_version_str(&tag_name).to_string();
-    if parse_semver(&normalized_version).is_none() {
+    let Some(semver) = parse_semver(&normalized_version) else {
         return Err("GitHub release contained an invalid version tag.".to_string());
-    }
+    };
 
     let name = clean_opt_string(gh.name).unwrap_or_else(|| format!("Locker v{normalized_version}"));
     let published_at = clean_opt_string(gh.published_at);
@@ -784,6 +788,20 @@ fn parse_github_api_release(
         .iter()
         .find(|a| a.name.trim().eq_ignore_ascii_case("SHA256SUMS.txt"))
         .and_then(|a| validate_release_url(&a.browser_download_url));
+
+    let manifest_asset_url = gh
+        .assets
+        .iter()
+        .find(|a| a.name.trim().eq_ignore_ascii_case("latest.json"))
+        .and_then(|a| {
+            let trimmed = a.browser_download_url.trim();
+            let parsed_url = Url::parse(trimmed).ok()?;
+            if is_allowed_fetch_url(&parsed_url, allow_loopback_http) {
+                Some(parsed_url.to_string())
+            } else {
+                None
+            }
+        });
 
     let rules = github_asset_rules_for_platform(platform_key);
     let mut matched_assets = Vec::new();
@@ -816,6 +834,7 @@ fn parse_github_api_release(
     let mut iter = matched_assets.into_iter();
     let recommended_asset = iter.next();
     let alternate_assets: Vec<ReleaseAssetOption> = iter.collect();
+    let is_prerelease = gh.prerelease || semver.is_prerelease();
 
     Ok(ParsedGithubRelease {
         release: ReleaseInfo {
@@ -829,10 +848,58 @@ fn parse_github_api_release(
             recommended_asset,
             alternate_assets,
             is_signed: false,
+            is_prerelease,
         },
-        draft: gh.draft,
+        semver,
         prerelease: gh.prerelease,
+        manifest_asset_url,
     })
+}
+
+#[cfg(test)]
+fn parse_github_api_release(
+    bytes: &[u8],
+    platform_key: &str,
+) -> Result<ParsedGithubRelease, String> {
+    let gh: GithubReleaseResponse = serde_json::from_slice(bytes)
+        .map_err(|_| "GitHub release metadata could not be parsed.".to_string())?;
+    parse_github_release_entry(gh, platform_key, false)
+}
+
+/// Parses either a GitHub Releases list (`/repos/{owner}/{repo}/releases`, including prereleases)
+/// or a single GitHub Release object, filtering out drafts and selecting the highest valid SemVer.
+fn parse_github_api_releases_payload(
+    bytes: &[u8],
+    platform_key: &str,
+    allow_loopback_http: bool,
+) -> Result<Option<ParsedGithubRelease>, String> {
+    if let Ok(list) = serde_json::from_slice::<Vec<GithubReleaseResponse>>(bytes) {
+        let mut best: Option<ParsedGithubRelease> = None;
+        for entry in list {
+            if entry.draft {
+                continue;
+            }
+            let Ok(parsed) = parse_github_release_entry(entry, platform_key, allow_loopback_http)
+            else {
+                continue;
+            };
+            let is_better = match best.as_ref() {
+                None => true,
+                Some(current_best) => parsed.semver > current_best.semver,
+            };
+            if is_better {
+                best = Some(parsed);
+            }
+        }
+        return Ok(best);
+    }
+
+    let single: GithubReleaseResponse = serde_json::from_slice(bytes)
+        .map_err(|_| "GitHub release metadata could not be parsed.".to_string())?;
+    if single.draft {
+        return Ok(None);
+    }
+    parse_github_release_entry(single, platform_key, allow_loopback_http).map(Some)
 }
 
 // ============================================================================
@@ -857,6 +924,7 @@ fn build_updater_http_client(
 enum FetchOutcome {
     Ok(Vec<u8>),
     NotFound,
+    UntrustedRedirect(String),
     Error(String),
 }
 
@@ -952,7 +1020,7 @@ async fn fetch_with_validated_redirects(
                     scheme = next_url.scheme(),
                     "Blocked untrusted redirect during update check"
                 );
-                return FetchOutcome::Error(
+                return FetchOutcome::UntrustedRedirect(
                     "Update check blocked a redirect to an untrusted host.".to_string(),
                 );
             }
@@ -1009,7 +1077,7 @@ impl UpdaterConfig {
             current_version: info.version,
             platform_key: info.platform_key,
             manifest_url: DEFAULT_MANIFEST_URL.to_string(),
-            github_api_url: DEFAULT_GITHUB_API_LATEST_URL.to_string(),
+            github_api_url: DEFAULT_GITHUB_API_RELEASES_URL.to_string(),
             now: Utc::now(),
             allow_loopback_http: false,
         }
@@ -1060,8 +1128,40 @@ fn error_result(
     }
 }
 
+enum ManifestFallback {
+    Ok(Box<ReleaseInfo>),
+    NotFound,
+    UntrustedRedirect(String),
+    Error(String),
+}
+
+async fn fetch_manifest_fallback(
+    client: &reqwest::Client,
+    manifest_url: &str,
+    platform_key: &str,
+    allow_loopback_http: bool,
+) -> ManifestFallback {
+    match fetch_with_validated_redirects(
+        client,
+        manifest_url,
+        "application/json",
+        allow_loopback_http,
+    )
+    .await
+    {
+        FetchOutcome::Ok(bytes) => match parse_manifest_release(&bytes, platform_key) {
+            Ok(release) => ManifestFallback::Ok(Box::new(release)),
+            Err(msg) => ManifestFallback::Error(msg),
+        },
+        FetchOutcome::NotFound => ManifestFallback::NotFound,
+        FetchOutcome::UntrustedRedirect(msg) => ManifestFallback::UntrustedRedirect(msg),
+        FetchOutcome::Error(msg) => ManifestFallback::Error(msg),
+    }
+}
+
 /// Checks for Locker updates with zero telemetry, strict URL validation, 24-hour throttling,
-/// static manifest primary lookup, and GitHub Releases API 404 fallback.
+/// GitHub Releases discovery (including pre-releases) with per-release `latest.json` manifest
+/// enrichment, and static `/releases/latest/download/latest.json` fallback on API errors.
 pub async fn check_for_updates(
     db: &Database,
     force: bool,
@@ -1107,77 +1207,181 @@ pub async fn check_for_updates(
             }
         };
 
-    let (source, release, force_not_newer) = match fetch_with_validated_redirects(
+    let (source, release) = match fetch_with_validated_redirects(
         &client,
-        &config.manifest_url,
-        "application/json",
+        &config.github_api_url,
+        "application/vnd.github+json",
         config.allow_loopback_http,
     )
     .await
     {
-        FetchOutcome::Ok(bytes) => match parse_manifest_release(&bytes, &config.platform_key) {
-            Ok(release) => (UpdateCheckSource::Manifest, release, false),
-            Err(msg) => {
-                return Ok(error_result(
-                    &config.current_version,
-                    settings.last_update_check_at,
-                    msg,
-                ))
-            }
-        },
-        FetchOutcome::NotFound => {
-            // Fallback to GitHub Releases API when static `latest.json` is not published yet (404).
-            match fetch_with_validated_redirects(
-                &client,
-                &config.github_api_url,
-                "application/vnd.github+json",
+        FetchOutcome::Ok(bytes) => {
+            match parse_github_api_releases_payload(
+                &bytes,
+                &config.platform_key,
                 config.allow_loopback_http,
-            )
-            .await
-            {
-                FetchOutcome::Ok(bytes) => {
-                    match parse_github_api_release(&bytes, &config.platform_key) {
-                        Ok(parsed) => {
-                            let skip_as_not_newer = parsed.draft
-                                || (parsed.prerelease
-                                    && !is_prerelease_version(&config.current_version));
-                            (
-                                UpdateCheckSource::GithubApi,
-                                parsed.release,
-                                skip_as_not_newer,
+            ) {
+                Ok(Some(parsed)) => {
+                    let mut resolved = None;
+                    if is_newer_version(&config.current_version, &parsed.release.version) {
+                        if let Some(ref asset_manifest_url) = parsed.manifest_asset_url {
+                            match fetch_with_validated_redirects(
+                                &client,
+                                asset_manifest_url,
+                                "application/json",
+                                config.allow_loopback_http,
                             )
+                            .await
+                            {
+                                FetchOutcome::Ok(manifest_bytes) => {
+                                    if let Ok(mut manifest_release) = parse_manifest_release(
+                                        &manifest_bytes,
+                                        &config.platform_key,
+                                    ) {
+                                        manifest_release.is_prerelease = manifest_release
+                                            .is_prerelease
+                                            || parsed.prerelease
+                                            || parsed.release.is_prerelease;
+                                        resolved =
+                                            Some((UpdateCheckSource::Manifest, manifest_release));
+                                    }
+                                }
+                                FetchOutcome::UntrustedRedirect(msg) => {
+                                    return Ok(error_result(
+                                        &config.current_version,
+                                        settings.last_update_check_at,
+                                        msg,
+                                    ));
+                                }
+                                FetchOutcome::NotFound | FetchOutcome::Error(_) => {}
+                            }
                         }
-                        Err(msg) => {
+                    }
+                    resolved.unwrap_or((UpdateCheckSource::GithubApi, parsed.release))
+                }
+                Ok(None) => {
+                    match fetch_manifest_fallback(
+                        &client,
+                        &config.manifest_url,
+                        &config.platform_key,
+                        config.allow_loopback_http,
+                    )
+                    .await
+                    {
+                        ManifestFallback::Ok(manifest_release) => {
+                            (UpdateCheckSource::Manifest, *manifest_release)
+                        }
+                        ManifestFallback::NotFound => {
+                            return Ok(error_result(
+                                &config.current_version,
+                                settings.last_update_check_at,
+                                "No published Locker releases were found on GitHub yet."
+                                    .to_string(),
+                            ));
+                        }
+                        ManifestFallback::UntrustedRedirect(msg) | ManifestFallback::Error(msg) => {
                             return Ok(error_result(
                                 &config.current_version,
                                 settings.last_update_check_at,
                                 msg,
-                            ))
+                            ));
                         }
                     }
                 }
-                FetchOutcome::NotFound => {
+                Err(api_parse_err) => {
+                    match fetch_manifest_fallback(
+                        &client,
+                        &config.manifest_url,
+                        &config.platform_key,
+                        config.allow_loopback_http,
+                    )
+                    .await
+                    {
+                        ManifestFallback::Ok(manifest_release) => {
+                            (UpdateCheckSource::Manifest, *manifest_release)
+                        }
+                        ManifestFallback::UntrustedRedirect(msg) => {
+                            return Ok(error_result(
+                                &config.current_version,
+                                settings.last_update_check_at,
+                                msg,
+                            ));
+                        }
+                        ManifestFallback::NotFound | ManifestFallback::Error(_) => {
+                            return Ok(error_result(
+                                &config.current_version,
+                                settings.last_update_check_at,
+                                api_parse_err,
+                            ));
+                        }
+                    }
+                }
+            }
+        }
+        FetchOutcome::NotFound => {
+            match fetch_manifest_fallback(
+                &client,
+                &config.manifest_url,
+                &config.platform_key,
+                config.allow_loopback_http,
+            )
+            .await
+            {
+                ManifestFallback::Ok(manifest_release) => {
+                    (UpdateCheckSource::Manifest, *manifest_release)
+                }
+                ManifestFallback::NotFound => {
                     return Ok(error_result(
                         &config.current_version,
                         settings.last_update_check_at,
                         "No published Locker releases were found on GitHub yet.".to_string(),
-                    ))
+                    ));
                 }
-                FetchOutcome::Error(msg) => {
+                ManifestFallback::UntrustedRedirect(msg) | ManifestFallback::Error(msg) => {
                     return Ok(error_result(
                         &config.current_version,
                         settings.last_update_check_at,
                         msg,
-                    ))
+                    ));
                 }
             }
         }
-        FetchOutcome::Error(msg) => {
+        FetchOutcome::UntrustedRedirect(msg) => {
             return Ok(error_result(
                 &config.current_version,
                 settings.last_update_check_at,
                 msg,
-            ))
+            ));
+        }
+        FetchOutcome::Error(api_err) => {
+            // If api.github.com is rate-limited (e.g. shared campus NAT) or unreachable,
+            // fall back to the static `/releases/latest/download/latest.json` endpoint.
+            match fetch_manifest_fallback(
+                &client,
+                &config.manifest_url,
+                &config.platform_key,
+                config.allow_loopback_http,
+            )
+            .await
+            {
+                ManifestFallback::Ok(manifest_release) => {
+                    (UpdateCheckSource::Manifest, *manifest_release)
+                }
+                ManifestFallback::UntrustedRedirect(msg) => {
+                    return Ok(error_result(
+                        &config.current_version,
+                        settings.last_update_check_at,
+                        msg,
+                    ));
+                }
+                ManifestFallback::NotFound | ManifestFallback::Error(_) => {
+                    return Ok(error_result(
+                        &config.current_version,
+                        settings.last_update_check_at,
+                        api_err,
+                    ));
+                }
+            }
         }
     };
 
@@ -1192,7 +1396,7 @@ pub async fn check_for_updates(
         tracing::warn!(error = %err, "Failed to persist last_update_check_at timestamp");
     }
 
-    let has_newer = !force_not_newer && is_newer_version(&config.current_version, &release.version);
+    let has_newer = is_newer_version(&config.current_version, &release.version);
     if has_newer {
         Ok(UpdateCheckResult {
             status: UpdateCheckStatus::UpdateAvailable,
@@ -1291,10 +1495,12 @@ mod tests {
         assert!(!is_newer_version("0.2.0", "0.1.9"));
         assert!(!is_newer_version("0.1.0", "0.1.0+build.99"));
 
-        // Stable current ignores prerelease candidates
-        assert!(!is_newer_version("0.1.0", "0.2.0-beta.1"));
-        assert!(!is_newer_version("0.1.0", "1.0.0-rc.1"));
-        assert!(!is_newer_version("0.1.0", "v0.1.1-alpha"));
+        // Prerelease candidates are included when strictly newer per SemVer 2.0.0
+        assert!(is_newer_version("0.1.0", "0.2.0-beta.1"));
+        assert!(is_newer_version("0.1.0", "1.0.0-rc.1"));
+        assert!(is_newer_version("0.1.0", "v0.1.1-alpha"));
+        assert!(!is_newer_version("0.2.0", "0.2.0-beta.1"));
+        assert!(!is_newer_version("1.0.0", "1.0.0-rc.1"));
 
         // Prerelease current upgrades cleanly
         assert!(is_newer_version("0.2.0-beta.1", "0.2.0"));
@@ -1468,6 +1674,21 @@ mod tests {
                         },
                     ),
                 )
+                .route(
+                    "/api/releases",
+                    get(
+                        |AxumState(st): AxumState<Arc<MockReleaseServerState>>,
+                         headers: HeaderMap| async move {
+                            record_req(&st, "/api/releases", &headers);
+                            (
+                                st.github_api_status,
+                                [("content-type", "application/json")],
+                                st.github_api_body.clone(),
+                            )
+                                .into_response()
+                        },
+                    ),
+                )
                 .with_state(state);
 
         let listener = TcpListener::bind("127.0.0.1:0")
@@ -1597,7 +1818,7 @@ mod tests {
             .await
             .expect("force check");
         let reqs = server_state.requests.lock().unwrap();
-        assert_eq!(reqs.len(), 2);
+        assert_eq!(reqs.len(), 4);
         for req in reqs.iter() {
             assert_eq!(req.user_agent.as_deref(), Some("Locker/0.1.0"));
             assert!(req.cookie.is_none(), "cookie must never be sent");
@@ -1606,38 +1827,40 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn manifest_404_falls_back_to_github_api_and_maps_assets_by_suffix() {
-        let gh_body = json!({
-            "tag_name": "v0.3.0",
-            "name": "Locker v0.3.0",
-            "body": "Release notes from GitHub API",
-            "html_url": "https://github.com/dedding5351/locker/releases/tag/v0.3.0",
-            "published_at": "2026-12-04T10:00:00Z",
-            "draft": false,
-            "prerelease": false,
-            "assets": [
-                {
-                    "name": "Locker_0.3.0_amd64.deb",
-                    "browser_download_url": "https://github.com/dedding5351/locker/releases/download/v0.3.0/Locker_0.3.0_amd64.deb",
-                    "size": 21000000
-                },
-                {
-                    "name": "Locker_0.3.0_amd64.AppImage",
-                    "browser_download_url": "https://github.com/dedding5351/locker/releases/download/v0.3.0/Locker_0.3.0_amd64.AppImage",
-                    "size": 25000000
-                },
-                {
-                    "name": "Locker-0.3.0-1.x86_64.rpm",
-                    "browser_download_url": "https://github.com/dedding5351/locker/releases/download/v0.3.0/Locker-0.3.0-1.x86_64.rpm",
-                    "size": 22000000
-                },
-                {
-                    "name": "SHA256SUMS.txt",
-                    "browser_download_url": "https://github.com/dedding5351/locker/releases/download/v0.3.0/SHA256SUMS.txt",
-                    "size": 512
-                }
-            ]
-        });
+    async fn github_api_maps_assets_by_suffix_when_manifest_asset_is_absent() {
+        let gh_body = json!([
+            {
+                "tag_name": "v0.3.0",
+                "name": "Locker v0.3.0",
+                "body": "Release notes from GitHub API",
+                "html_url": "https://github.com/dedding5351/locker/releases/tag/v0.3.0",
+                "published_at": "2026-12-04T10:00:00Z",
+                "draft": false,
+                "prerelease": false,
+                "assets": [
+                    {
+                        "name": "Locker_0.3.0_amd64.deb",
+                        "browser_download_url": "https://github.com/dedding5351/locker/releases/download/v0.3.0/Locker_0.3.0_amd64.deb",
+                        "size": 21000000
+                    },
+                    {
+                        "name": "Locker_0.3.0_amd64.AppImage",
+                        "browser_download_url": "https://github.com/dedding5351/locker/releases/download/v0.3.0/Locker_0.3.0_amd64.AppImage",
+                        "size": 25000000
+                    },
+                    {
+                        "name": "Locker-0.3.0-1.x86_64.rpm",
+                        "browser_download_url": "https://github.com/dedding5351/locker/releases/download/v0.3.0/Locker-0.3.0-1.x86_64.rpm",
+                        "size": 22000000
+                    },
+                    {
+                        "name": "SHA256SUMS.txt",
+                        "browser_download_url": "https://github.com/dedding5351/locker/releases/download/v0.3.0/SHA256SUMS.txt",
+                        "size": 512
+                    }
+                ]
+            }
+        ]);
 
         let server_state = Arc::new(MockReleaseServerState {
             manifest_status: AxumStatus::NOT_FOUND,
@@ -1657,7 +1880,7 @@ mod tests {
             "0.1.0",
             "linux-x86_64",
             format!("{base}/latest.json"),
-            format!("{base}/api/releases/latest"),
+            format!("{base}/api/releases"),
             now,
         );
 
@@ -1666,6 +1889,7 @@ mod tests {
         assert_eq!(result.source, UpdateCheckSource::GithubApi);
         let rel = result.release.expect("release");
         assert_eq!(rel.version, "0.3.0");
+        assert!(!rel.is_prerelease);
         assert_eq!(
             rel.checksums_url.as_deref(),
             Some("https://github.com/dedding5351/locker/releases/download/v0.3.0/SHA256SUMS.txt")
@@ -1679,29 +1903,191 @@ mod tests {
         assert_eq!(rel.alternate_assets[0].format, "deb");
         assert_eq!(rel.alternate_assets[1].format, "rpm");
 
-        // Verify Accept header on GitHub API fallback request
+        // Verify Accept header on GitHub API request
         let reqs = server_state.requests.lock().unwrap();
-        assert_eq!(reqs.len(), 2);
-        assert_eq!(reqs[0].path, "/latest.json");
-        assert_eq!(reqs[1].path, "/api/releases/latest");
+        assert_eq!(reqs.len(), 1);
+        assert_eq!(reqs[0].path, "/api/releases");
         assert_eq!(
-            reqs[1].accept.as_deref(),
+            reqs[0].accept.as_deref(),
             Some("application/vnd.github+json")
         );
     }
 
     #[tokio::test]
-    async fn throttle_and_auto_check_disabled_make_zero_network_requests() {
+    async fn github_releases_list_discovers_prereleases_ignores_drafts_and_loads_release_manifest()
+    {
+        let manifest_body = json!({
+            "schemaVersion": 1,
+            "version": "0.1.2",
+            "tagName": "v0.1.2",
+            "name": "Locker v0.1.2",
+            "pubDate": "2026-12-04T11:20:00Z",
+            "notes": "### Fixed\n- Sync FD resilience",
+            "releaseUrl": "https://github.com/dedding5351/locker/releases/tag/v0.1.2",
+            "checksumsUrl": "https://github.com/dedding5351/locker/releases/download/v0.1.2/SHA256SUMS.txt",
+            "isSigned": false,
+            "platforms": {
+                "darwin-aarch64": {
+                    "url": "https://github.com/dedding5351/locker/releases/download/v0.1.2/Locker_0.1.2_aarch64.dmg",
+                    "filename": "Locker_0.1.2_aarch64.dmg",
+                    "label": "macOS Installer (.dmg)",
+                    "format": "dmg",
+                    "sha256": "deadbeef1234",
+                    "sizeBytes": 13000000,
+                    "alternates": []
+                }
+            }
+        });
+
         let server_state = Arc::new(MockReleaseServerState {
             manifest_status: AxumStatus::OK,
-            manifest_body: json!({
-                "version": "0.2.0",
-                "platforms": {}
-            })
-            .to_string(),
+            manifest_body: manifest_body.to_string(),
             manifest_redirect: None,
-            github_api_status: AxumStatus::NOT_FOUND,
-            github_api_body: "{}".into(),
+            github_api_status: AxumStatus::OK,
+            github_api_body: "[]".into(),
+            requests: Mutex::new(Vec::new()),
+            hit_count: AtomicUsize::new(0),
+            send_set_cookie: false,
+        });
+        let base = spawn_mock_server(Arc::clone(&server_state)).await;
+
+        let releases_json = json!([
+            {
+                "tag_name": "v0.9.0",
+                "name": "Draft Future Release",
+                "draft": true,
+                "prerelease": false,
+                "assets": []
+            },
+            {
+                "tag_name": "v0.1.2",
+                "name": "Locker v0.1.2",
+                "body": "API notes",
+                "html_url": "https://github.com/dedding5351/locker/releases/tag/v0.1.2",
+                "published_at": "2026-12-04T11:16:12Z",
+                "draft": false,
+                "prerelease": true,
+                "assets": [
+                    {
+                        "name": "latest.json",
+                        "browser_download_url": format!("{base}/latest.json"),
+                        "size": 1024
+                    },
+                    {
+                        "name": "Locker_0.1.2_aarch64.dmg",
+                        "browser_download_url": "https://github.com/dedding5351/locker/releases/download/v0.1.2/Locker_0.1.2_aarch64.dmg",
+                        "size": 13000000
+                    }
+                ]
+            },
+            {
+                "tag_name": "v0.1.1",
+                "name": "Locker v0.1.1",
+                "draft": false,
+                "prerelease": true,
+                "assets": []
+            }
+        ]);
+
+        // Update mock server state with the releases payload referencing the loopback manifest URL
+        let live_state = Arc::new(MockReleaseServerState {
+            manifest_status: AxumStatus::OK,
+            manifest_body: manifest_body.to_string(),
+            manifest_redirect: None,
+            github_api_status: AxumStatus::OK,
+            github_api_body: releases_json.to_string(),
+            requests: Mutex::new(Vec::new()),
+            hit_count: AtomicUsize::new(0),
+            send_set_cookie: false,
+        });
+        let live_base = spawn_mock_server(Arc::clone(&live_state)).await;
+        // Re-point the latest.json asset URL to live_base so it hits live_state's /latest.json
+        let live_releases = releases_json.to_string().replace(&base, &live_base);
+        let final_state = Arc::new(MockReleaseServerState {
+            manifest_status: AxumStatus::OK,
+            manifest_body: manifest_body.to_string(),
+            manifest_redirect: None,
+            github_api_status: AxumStatus::OK,
+            github_api_body: live_releases,
+            requests: Mutex::new(Vec::new()),
+            hit_count: AtomicUsize::new(0),
+            send_set_cookie: false,
+        });
+        let final_base = spawn_mock_server(Arc::clone(&final_state)).await;
+        // Note: final_state's github_api_body points to live_base/latest.json which serves manifest_body.
+
+        let db = Database::open_in_memory().expect("db");
+        let now = Utc.with_ymd_and_hms(2026, 12, 4, 12, 0, 0).unwrap();
+        let cfg = UpdaterConfig::for_loopback_test(
+            "0.1.1",
+            "darwin-aarch64",
+            format!("{final_base}/latest.json"),
+            format!("{final_base}/api/releases"),
+            now,
+        );
+
+        let result = check_for_updates(&db, true, &cfg).await.expect("check");
+        assert_eq!(result.status, UpdateCheckStatus::UpdateAvailable);
+        assert_eq!(result.source, UpdateCheckSource::Manifest);
+        let rel = result.release.expect("release");
+        assert_eq!(rel.version, "0.1.2");
+        assert!(
+            rel.is_prerelease,
+            "GitHub prerelease flag must propagate onto manifest-enriched release"
+        );
+        assert_eq!(rel.notes, "### Fixed\n- Sync FD resilience");
+        let rec = rel.recommended_asset.expect("recommended");
+        assert_eq!(rec.filename, "Locker_0.1.2_aarch64.dmg");
+        assert_eq!(rec.sha256.as_deref(), Some("deadbeef1234"));
+    }
+
+    #[tokio::test]
+    async fn github_api_rate_limit_falls_back_to_static_manifest_when_available() {
+        let manifest = json!({
+            "version": "0.2.0",
+            "tagName": "v0.2.0",
+            "platforms": {}
+        });
+        let server_state = Arc::new(MockReleaseServerState {
+            manifest_status: AxumStatus::OK,
+            manifest_body: manifest.to_string(),
+            manifest_redirect: None,
+            github_api_status: AxumStatus::TOO_MANY_REQUESTS,
+            github_api_body: r#"{"message":"API rate limit exceeded"}"#.into(),
+            requests: Mutex::new(Vec::new()),
+            hit_count: AtomicUsize::new(0),
+            send_set_cookie: false,
+        });
+        let base = spawn_mock_server(Arc::clone(&server_state)).await;
+        let db = Database::open_in_memory().expect("db");
+        let cfg = UpdaterConfig::for_loopback_test(
+            "0.1.1",
+            "darwin-aarch64",
+            format!("{base}/latest.json"),
+            format!("{base}/api/releases"),
+            Utc::now(),
+        );
+
+        let res = check_for_updates(&db, true, &cfg).await.expect("check");
+        assert_eq!(res.status, UpdateCheckStatus::UpdateAvailable);
+        assert_eq!(res.source, UpdateCheckSource::Manifest);
+        assert_eq!(res.release.unwrap().version, "0.2.0");
+    }
+
+    #[tokio::test]
+    async fn throttle_and_auto_check_disabled_make_zero_network_requests() {
+        let server_state = Arc::new(MockReleaseServerState {
+            manifest_status: AxumStatus::NOT_FOUND,
+            manifest_body: "Not Found".into(),
+            manifest_redirect: None,
+            github_api_status: AxumStatus::OK,
+            github_api_body: json!([{
+                "tag_name": "v0.2.0",
+                "draft": false,
+                "prerelease": false,
+                "assets": []
+            }])
+            .to_string(),
             requests: Mutex::new(Vec::new()),
             hit_count: AtomicUsize::new(0),
             send_set_cookie: false,
@@ -1908,11 +2294,11 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn prerelease_ignored_for_stable_and_error_states_do_not_overwrite_checked_at() {
+    async fn prerelease_supported_and_error_states_do_not_overwrite_checked_at() {
         let db = Database::open_in_memory().expect("db");
         let t0 = Utc.with_ymd_and_hms(2026, 12, 3, 21, 0, 0).unwrap();
 
-        // 1. Prerelease candidate in latest.json with snake_case `pub_date` -> UpToDate for stable 0.1.0
+        // 1. Prerelease candidate in latest.json with snake_case `pub_date` -> UpdateAvailable with is_prerelease = true
         let pre_state = Arc::new(MockReleaseServerState {
             manifest_status: AxumStatus::OK,
             manifest_body: json!({
@@ -1933,14 +2319,30 @@ mod tests {
             "0.1.0",
             "darwin-aarch64",
             format!("{pre_base}/latest.json"),
-            format!("{pre_base}/api/releases/latest"),
+            format!("{pre_base}/api/releases"),
             t0,
         );
         let pre_res = check_for_updates(&db, true, &pre_cfg).await.expect("pre");
-        assert_eq!(pre_res.status, UpdateCheckStatus::UpToDate);
+        assert_eq!(pre_res.status, UpdateCheckStatus::UpdateAvailable);
         assert_eq!(pre_res.source, UpdateCheckSource::Manifest);
-        assert!(pre_res.release.is_none());
+        let pre_rel = pre_res.release.expect("prerelease payload");
+        assert_eq!(pre_rel.version, "0.2.0-beta.1");
+        assert!(pre_rel.is_prerelease);
         assert_eq!(pre_res.checked_at.as_deref(), Some("2026-12-03T21:00:00Z"));
+
+        // 1b. Same prerelease candidate is NOT offered to stable 0.2.0 (SemVer 2.0.0: 0.2.0 > 0.2.0-beta.1)
+        let stable_cfg = UpdaterConfig::for_loopback_test(
+            "0.2.0",
+            "darwin-aarch64",
+            format!("{pre_base}/latest.json"),
+            format!("{pre_base}/api/releases"),
+            t0,
+        );
+        let stable_res = check_for_updates(&db, true, &stable_cfg)
+            .await
+            .expect("stable");
+        assert_eq!(stable_res.status, UpdateCheckStatus::UpToDate);
+        assert!(stable_res.release.is_none());
 
         // 2. Malformed JSON -> Error, preserves previous checkedAt (does NOT overwrite it)
         let bad_json_state = Arc::new(MockReleaseServerState {
@@ -1958,7 +2360,7 @@ mod tests {
             "0.1.0",
             "darwin-aarch64",
             format!("{bad_base}/latest.json"),
-            format!("{bad_base}/api/releases/latest"),
+            format!("{bad_base}/api/releases"),
             t0 + chrono::Duration::hours(2),
         );
         let bad_res = check_for_updates(&db, true, &bad_cfg).await.expect("err");
@@ -1967,7 +2369,7 @@ mod tests {
         assert!(bad_res.error.is_some());
         assert_eq!(bad_res.checked_at.as_deref(), Some("2026-12-03T21:00:00Z"));
 
-        // 3. GitHub API rate limit (429 after manifest 404) -> clean rate-limit error message
+        // 3. GitHub API rate limit (429) with manifest 404 -> clean rate-limit error message
         let rl_state = Arc::new(MockReleaseServerState {
             manifest_status: AxumStatus::NOT_FOUND,
             manifest_body: "Not Found".into(),
@@ -1983,7 +2385,7 @@ mod tests {
             "0.1.0",
             "darwin-aarch64",
             format!("{rl_base}/latest.json"),
-            format!("{rl_base}/api/releases/latest"),
+            format!("{rl_base}/api/releases"),
             t0 + chrono::Duration::hours(3),
         );
         let rl_res = check_for_updates(&db, true, &rl_cfg).await.expect("rl");
@@ -2095,6 +2497,7 @@ mod tests {
             "https://github.com/dedding5351/locker/releases/download/v0.2.0/SHA256SUMS.txt"
         );
         assert_eq!(v["release"]["isSigned"], false);
+        assert_eq!(v["release"]["isPrerelease"], false);
         assert_eq!(
             v["release"]["recommendedAsset"]["filename"],
             "Locker_0.2.0_x64-setup.exe"

@@ -1468,6 +1468,7 @@ export interface ReleaseInfo {
   recommendedAsset: ReleaseAssetOption | null;
   alternateAssets: ReleaseAssetOption[];
   isSigned: boolean;
+  isPrerelease?: boolean;
 }
 
 export interface UpdateCheckResult {

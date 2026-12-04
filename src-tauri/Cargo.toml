@@ -76,7 +76,7 @@ zeroize = "1"
 # HTML parsing, sanitization & Markdown conversion
 scraper = "0.29"
 ammonia = "4"
-htmd = "0.6"
+htmd = "0.7"
 
 # Document & PDF text extraction (aligned lopdf 0.42 + pdf-extract 0.12)
 lopdf = "0.42"

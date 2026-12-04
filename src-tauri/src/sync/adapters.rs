@@ -3390,7 +3390,10 @@ mod tests {
     async fn download_to_path_does_not_create_file_when_http_request_fails() {
         let app = Router::new()
             .route("/fail-404", get(|| async { StatusCode::NOT_FOUND }))
-            .route("/ok-file", get(|| async { (StatusCode::OK, "hello locker") }));
+            .route(
+                "/ok-file",
+                get(|| async { (StatusCode::OK, "hello locker") }),
+            );
 
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
         let addr = listener.local_addr().unwrap();

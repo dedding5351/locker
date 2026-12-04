@@ -269,7 +269,10 @@ mod tests {
             with_details.details(),
             Some("Too many open files (os error 24)")
         );
-        assert_eq!(with_details.to_string(), "Vault filesystem operation failed");
+        assert_eq!(
+            with_details.to_string(),
+            "Vault filesystem operation failed"
+        );
         assert_eq!(
             with_details.display_with_details(),
             "Vault filesystem operation failed (Too many open files (os error 24))"
@@ -284,7 +287,10 @@ mod tests {
 
         let empty_details = LockerError::network("Canvas request failed").with_details("   ");
         assert_eq!(empty_details.details(), Some("   "));
-        assert_eq!(empty_details.display_with_details(), "Canvas request failed");
+        assert_eq!(
+            empty_details.display_with_details(),
+            "Canvas request failed"
+        );
 
         let duplicate_details =
             LockerError::network("Canvas API returned HTTP 503 Service Unavailable")

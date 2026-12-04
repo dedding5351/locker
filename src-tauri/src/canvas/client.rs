@@ -1580,11 +1580,8 @@ mod tests {
         );
 
         let host_rej = SsrfRejection::BlockedHost("metadata.google.internal".into());
-        let host_err = format_external_ssrf_or_dns_error(
-            "External HEAD request",
-            "External HEAD",
-            &host_rej,
-        );
+        let host_err =
+            format_external_ssrf_or_dns_error("External HEAD request", "External HEAD", &host_rej);
         assert!(
             host_err.to_string().contains("blocked by SSRF guard"),
             "BlockedHost must report SSRF block: {host_err}"
@@ -1697,7 +1694,8 @@ mod tests {
                 }
                 let mut req_buf = [0u8; 2048];
                 let _ = stream.read(&mut req_buf).await.unwrap();
-                let resp = "HTTP/1.1 200 OK\r\nContent-Length: 11\r\nConnection: close\r\n\r\nhello world";
+                let resp =
+                    "HTTP/1.1 200 OK\r\nContent-Length: 11\r\nConnection: close\r\n\r\nhello world";
                 stream.write_all(resp.as_bytes()).await.unwrap();
             }
         });

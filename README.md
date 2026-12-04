@@ -127,11 +127,8 @@ Download the latest installer for your operating system from [GitHub Releases](h
 | **Linux** | `x86_64` | `.AppImage` / `.deb` / `.rpm` |
 
 > **First-launch notes for unsigned binaries:**
-> - **macOS (Gatekeeper):** Releases are not yet Apple-notarized. Drag `Locker.app` into `/Applications`, then clear the quarantine attribute once:
->   ```bash
->   xattr -cr /Applications/Locker.app
->   ```
->   *(Upgrading an existing install? See [Updating Locker](#updating-locker) for the expected one-time macOS Keychain prompt.)*
+> - **macOS (Gatekeeper):** Releases are ad-hoc signed but not yet Apple-notarized. Drag `Locker.app` into `/Applications` and open it once — when macOS shows *"“Locker” Not Opened"*, click **Done** (not *Move to Trash*), then open **System Settings → Privacy & Security**, scroll to **Security**, click **Open Anyway** next to Locker, and click **Open Anyway** again to confirm.
+>   *(Optional Terminal shortcut: `xattr -cr /Applications/Locker.app`. Upgrading an existing install? See [Updating Locker](#updating-locker) for the expected one-time macOS Keychain prompt.)*
 > - **Windows (SmartScreen):** If Microsoft Defender SmartScreen shows *"Windows protected your PC"*, click **More info** → **Run anyway**.
 > - **Linux:** Make sure a FreeDesktop Secret Service daemon (`gnome-keyring` or `kwallet`) is running and unlocked for encrypted credential storage.
 
@@ -252,10 +249,7 @@ Until Apple Developer ID and Windows Authenticode signing are enabled, follow th
 
 1. Quit Locker (`⌘Q`) and open the downloaded `.dmg` (`aarch64` for Apple Silicon Macs, `x64` for Intel Macs).
 2. Drag `Locker.app` into `/Applications` and choose **Replace**.
-3. **Gatekeeper:** Clear the quarantine attribute once in Terminal:
-   ```bash
-   xattr -cr /Applications/Locker.app
-   ```
+3. **Gatekeeper:** Double-click **Locker** in `/Applications`. When macOS shows *"“Locker” Not Opened"*, click **Done** (not *Move to Trash*), then open **System Settings → Privacy & Security**, scroll to **Security**, click **Open Anyway** next to Locker, and confirm **Open Anyway**. *(Optional Terminal shortcut: `xattr -cr /Applications/Locker.app`.)*
 4. **One-time macOS Keychain prompt (expected):** On the first launch after updating an unsigned macOS build, macOS will display:
    > *"Locker wants to use your confidential information stored in `io.github.dedding5351.locker` in your keychain."*
 

@@ -55,30 +55,30 @@ export const BRAND_PALETTES = {
 };
 
 export const FALLBACK_RELEASE = {
-  tag: "v0.1.0",
-  version: "0.1.0",
-  htmlUrl: `https://github.com/${REPO_SLUG}/releases/tag/v0.1.0`,
+  tag: "v0.1.1",
+  version: "0.1.1",
+  htmlUrl: `https://github.com/${REPO_SLUG}/releases/tag/v0.1.1`,
   assets: {
     macArm: {
-      url: `https://github.com/${REPO_SLUG}/releases/download/v0.1.0/Locker_0.1.0_aarch64.dmg`,
+      url: `https://github.com/${REPO_SLUG}/releases/download/v0.1.1/Locker_0.1.1_aarch64.dmg`,
     },
     macIntel: {
-      url: `https://github.com/${REPO_SLUG}/releases/download/v0.1.0/Locker_0.1.0_x64.dmg`,
+      url: `https://github.com/${REPO_SLUG}/releases/download/v0.1.1/Locker_0.1.1_x64.dmg`,
     },
     winExe: {
-      url: `https://github.com/${REPO_SLUG}/releases/download/v0.1.0/Locker_0.1.0_x64-setup.exe`,
+      url: `https://github.com/${REPO_SLUG}/releases/download/v0.1.1/Locker_0.1.1_x64-setup.exe`,
     },
     winMsi: {
-      url: `https://github.com/${REPO_SLUG}/releases/download/v0.1.0/Locker_0.1.0_x64_en-US.msi`,
+      url: `https://github.com/${REPO_SLUG}/releases/download/v0.1.1/Locker_0.1.1_x64_en-US.msi`,
     },
     linuxAppImage: {
-      url: `https://github.com/${REPO_SLUG}/releases/download/v0.1.0/Locker_0.1.0_amd64.AppImage`,
+      url: `https://github.com/${REPO_SLUG}/releases/download/v0.1.1/Locker_0.1.1_amd64.AppImage`,
     },
     linuxDeb: {
-      url: `https://github.com/${REPO_SLUG}/releases/download/v0.1.0/Locker_0.1.0_amd64.deb`,
+      url: `https://github.com/${REPO_SLUG}/releases/download/v0.1.1/Locker_0.1.1_amd64.deb`,
     },
     linuxRpm: {
-      url: `https://github.com/${REPO_SLUG}/releases/download/v0.1.0/Locker-0.1.0-1.x86_64.rpm`,
+      url: `https://github.com/${REPO_SLUG}/releases/download/v0.1.1/Locker-0.1.1-1.x86_64.rpm`,
     },
   },
 };

@@ -561,6 +561,8 @@ describe("In-app release updates (store, controller, modal, rail, and Settings)"
 
       // Unsigned guidance highlights macOS first with Gatekeeper + Keychain Always Allow notes
       const guidance = within(modal).getByTestId("unsigned-update-guidance");
+      expect(guidance).toHaveTextContent(/Privacy & Security/i);
+      expect(guidance).toHaveTextContent(/Open Anyway/i);
       expect(guidance).toHaveTextContent(
         /xattr -cr \/Applications\/Locker\.app/i,
       );

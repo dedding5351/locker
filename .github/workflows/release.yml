@@ -110,10 +110,11 @@ jobs:
             See [CHANGELOG.md](https://github.com/dedding5351/locker/blob/main/CHANGELOG.md) for the full list of changes and `SHA256SUMS.txt` below to verify your download.
 
             ### First-Launch & Updating Notes for Unsigned Binaries
-            - **macOS (Gatekeeper & Keychain):** If Gatekeeper reports that Locker cannot be opened because the developer cannot be verified, move `Locker.app` to `/Applications` and run:
-              ```bash
-              xattr -cr /Applications/Locker.app
-              ```
+            - **macOS (Gatekeeper & Keychain):**
+              1. Open the `.dmg` and drag `Locker.app` into `/Applications`.
+              2. Double-click **Locker**. When macOS shows **“Locker” Not Opened**, click **Done** (not *Move to Trash*).
+              3. Open **System Settings -> Privacy & Security**, scroll to **Security**, click **Open Anyway** next to Locker, and click **Open Anyway** again to confirm.
+              *(Optional Terminal shortcut: `xattr -cr /Applications/Locker.app`.)*
               When updating an unsigned macOS build, macOS Keychain will prompt once to re-approve access to `io.github.dedding5351.locker` — click **Always Allow**. Your local vault and files remain untouched.
             - **Windows:** If Microsoft Defender SmartScreen displays a warning, click **More info** -> **Run anyway**.
             - **Linux:** Ensure a FreeDesktop Secret Service daemon (`gnome-keyring` or `kwallet`) is running for encrypted credential storage.
@@ -148,7 +149,7 @@ jobs:
         uses: actions/checkout@v7
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v6
         with:
           node-version: 22
 

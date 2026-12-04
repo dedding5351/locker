@@ -104,7 +104,32 @@ export function UnsignedUpdateGuidance({
               <span className="font-medium text-foreground">
                 Gatekeeper (unsigned build):
               </span>{" "}
-              If macOS blocks launching Locker, run:
+              Double-click Locker in Applications. When macOS shows{" "}
+              <strong className="font-semibold text-foreground">
+                “Locker” Not Opened
+              </strong>
+              , click{" "}
+              <strong className="font-semibold text-foreground">Done</strong>{" "}
+              (not <em>Move to Trash</em>), then open{" "}
+              <strong className="font-semibold text-foreground">
+                System Settings → Privacy &amp; Security
+              </strong>
+              , scroll to{" "}
+              <strong className="font-semibold text-foreground">
+                Security
+              </strong>
+              , and click{" "}
+              <strong className="font-semibold text-foreground">
+                Open Anyway
+              </strong>{" "}
+              (confirm{" "}
+              <strong className="font-semibold text-foreground">
+                Open Anyway
+              </strong>{" "}
+              in the follow-up dialog).
+              <span className="block mt-1 text-muted-foreground">
+                Optional Terminal shortcut:
+              </span>
               <div className="mt-1 flex items-center gap-1.5 max-w-full">
                 <code className="flex-1 min-w-0 truncate rounded-md border border-border bg-card px-2 py-1 font-mono text-[11.5px] text-foreground">
                   {MACOS_GATEKEEPER_CMD}

@@ -5,6 +5,20 @@ All notable changes to **Locker** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.1.1] - 2026-12-03
+
+### Added
+
+- **In-App Release Update Checker & Manifest:**
+  - Added gentle, privacy-respecting release update checks backed by a static `latest.json` release manifest with SHA-256 checksums, platform-aware installer links, **Settings → About & Updates**, snooze/skip controls, and non-destructive upgrade guidance.
+
+### Fixed
+
+- **macOS Gatekeeper First-Launch Compatibility:**
+  - Enabled ad-hoc macOS app bundle signing (`signingIdentity: "-"`) in Tauri so `Locker.app` ships with sealed `Info.plist` metadata and `Contents/_CodeSignature/CodeResources`, fixing macOS Gatekeeper error `-67056` (*"code has no resources but signature indicates they must be present"*).
+  - Non-technical macOS users can now open Locker via the standard **Done → System Settings → Privacy & Security → Open Anyway** flow without needing Terminal (`xattr`).
+  - Updated macOS first-launch instructions across the landing page, README, GitHub release notes, and in-app update dialog.
+
 ## [0.1.0] - 2026-12-02
 
 Initial open-source release of **Locker** — a lightweight, local-first desktop workspace and academic archive built with Tauri v2 (Rust) and React 19 + TypeScript + Tailwind CSS v4.
@@ -45,4 +59,5 @@ Initial open-source release of **Locker** — a lightweight, local-first desktop
   - Envelope-encrypted credential storage (`XChaCha20-Poly1305` + OS Keychain under `io.github.dedding5351.locker`), sandboxed `locker-asset` protocol isolated to the `"main"` WebView, SSRF + DNS-rebinding guards, executable open-in-default-app denylist, and ZIP XML decompression caps.
   - Cross-platform GitHub Actions CI, multi-platform release packaging workflow with `SHA256SUMS.txt`, Dependabot, issue/PR templates, `SECURITY.md`, `CODE_OF_CONDUCT.md`, `THIRD_PARTY_NOTICES.md`, and public `docs/` guides.
 
+[0.1.1]: https://github.com/dedding5351/locker/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/dedding5351/locker/releases/tag/v0.1.0

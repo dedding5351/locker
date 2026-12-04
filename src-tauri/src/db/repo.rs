@@ -1331,6 +1331,7 @@ fn file_record_to_library_item(file: &FileRecord) -> LibraryItem {
         category,
         size_bytes: Some(file.size_bytes),
         status: file.download_status.clone(),
+        error_message: file.error_message.clone(),
         domain: file.source_url.as_deref().and_then(extract_domain),
         original_url: file.source_url.clone(),
         local_path: file.local_path.clone(),
@@ -1425,6 +1426,7 @@ fn linked_resource_to_library_item(lr: &LinkedResourceSummary) -> LibraryItem {
         category,
         size_bytes: lr.size_bytes,
         status: linked_status_to_str(lr.status).to_string(),
+        error_message: lr.error_message.clone(),
         domain: lr.domain.clone(),
         original_url: Some(lr.original_url.clone()),
         local_path: lr.local_path.clone(),
@@ -7580,7 +7582,7 @@ fn list_comment_attachments_for_assignment_with_conn(
 ) -> LockerResult<Vec<SubmissionCommentAttachmentDto>> {
     let mut stmt = conn.prepare(
         "SELECT id, comment_id, display_name, filename, content_type, size_bytes,
-                local_path, download_status
+                local_path, download_status, error_message
          FROM submission_comment_attachments
          WHERE assignment_id = ?1
          ORDER BY id ASC",
@@ -7598,6 +7600,7 @@ fn list_comment_attachments_for_assignment_with_conn(
             local_path,
             asset_url,
             download_status: r.get(7)?,
+            error_message: r.get(8)?,
         })
     })?;
     let mut out = Vec::new();
@@ -7613,7 +7616,7 @@ fn list_comment_attachments_for_comment_with_conn(
 ) -> LockerResult<Vec<SubmissionCommentAttachmentDto>> {
     let mut stmt = conn.prepare(
         "SELECT id, comment_id, display_name, filename, content_type, size_bytes,
-                local_path, download_status
+                local_path, download_status, error_message
          FROM submission_comment_attachments
          WHERE comment_id = ?1
          ORDER BY id ASC",
@@ -7631,6 +7634,7 @@ fn list_comment_attachments_for_comment_with_conn(
             local_path,
             asset_url,
             download_status: r.get(7)?,
+            error_message: r.get(8)?,
         })
     })?;
     let mut out = Vec::new();
@@ -9367,6 +9371,7 @@ mod tests {
                 category: LibraryItemCategory::Pdfs,
                 size_bytes: size,
                 status: "downloaded".into(),
+                error_message: None,
                 domain: None,
                 original_url: None,
                 local_path: None,
@@ -9429,5 +9434,118 @@ mod tests {
         );
         let ids_size_asc: Vec<&str> = by_size_asc.iter().map(|i| i.id.as_str()).collect();
         assert_eq!(ids_size_asc, vec!["e", "d", "b", "c", "a"]);
+    }
+
+    #[test]
+    fn library_item_and_comment_attachment_expose_download_error_messages() {
+        let db = Database::open_in_memory().expect("open in-memory db");
+        let (_inst_id, cid) = seed_institution_and_course(&db);
+
+        db.upsert_file(&UpsertFile {
+            id: 9001,
+            course_id: cid,
+            folder_path: None,
+            display_name: "Lecture 1.pdf".into(),
+            filename: "Lecture 1.pdf".into(),
+            content_type: "application/pdf".into(),
+            size_bytes: 12345,
+            source_url: Some("https://canvas.example.edu/files/9001/download".into()),
+            canvas_updated_at: None,
+            discovered_via: "files_api".into(),
+            local_path: None,
+            sha256: None,
+            download_status: "failed".into(),
+            error_message: Some("Failed to download `Lecture 1.pdf`: HTTP 503".into()),
+        })
+        .unwrap();
+
+        let lib_items = db.list_course_library(cid, None).unwrap();
+        assert_eq!(lib_items.len(), 1);
+        assert_eq!(lib_items[0].status, "failed");
+        assert_eq!(
+            lib_items[0].error_message.as_deref(),
+            Some("Failed to download `Lecture 1.pdf`: HTTP 503")
+        );
+
+        db.upsert_assignment(&UpsertAssignment {
+            id: 3001,
+            course_id: cid,
+            name: "HW3".into(),
+            html_url: None,
+            due_at: None,
+            points_possible: Some(100.0),
+            submission_types: vec!["online_upload".into()],
+            rubric_json: None,
+            updated_at: None,
+            local_md_path: None,
+            snapshot_path: None,
+            description_md: None,
+        })
+        .unwrap();
+        db.upsert_submission(&UpsertSubmission {
+            id: 7001,
+            assignment_id: 3001,
+            course_id: cid,
+            attempt: Some(1),
+            workflow_state: Some("graded".into()),
+            submission_type: Some("online_upload".into()),
+            submitted_at: None,
+            graded_at: None,
+            score: Some(95.0),
+            grade: Some("95".into()),
+            late: false,
+            missing: false,
+            body_html: None,
+            body_md: None,
+            submitted_url: None,
+            rubric_assessment_json: None,
+            feedback_md_path: None,
+        })
+        .unwrap();
+        db.replace_submission_comments(
+            7001,
+            &[UpsertSubmissionComment {
+                id: 8001,
+                submission_id: 7001,
+                author_name: "TA".into(),
+                author_id: Some(2),
+                created_at: None,
+                comment_text: "See feedback".into(),
+            }],
+        )
+        .unwrap();
+        db.upsert_submission_comment_attachment_with_canvas_id(
+            &UpsertSubmissionCommentAttachment {
+                id: 8101,
+                comment_id: 8001,
+                submission_id: 7001,
+                assignment_id: 3001,
+                course_id: cid,
+                display_name: "HW3_graded.pdf".into(),
+                filename: "HW3_graded.pdf".into(),
+                content_type: "application/pdf".into(),
+                size_bytes: 55000,
+                source_url: Some("https://canvas.example.edu/files/8101/download".into()),
+                local_path: None,
+                sha256: None,
+                download_status: "failed".into(),
+                error_message: Some("Failed to download `HW3_graded.pdf`: HTTP 502".into()),
+            },
+            8101,
+        )
+        .unwrap();
+
+        let detail = db.get_assignment_detail(3001).unwrap().unwrap();
+        assert_eq!(detail.comment_attachments.len(), 1);
+        assert_eq!(
+            detail.comment_attachments[0].error_message.as_deref(),
+            Some("Failed to download `HW3_graded.pdf`: HTTP 502")
+        );
+        let sub = detail.submission.unwrap();
+        assert_eq!(sub.comments[0].attachments.len(), 1);
+        assert_eq!(
+            sub.comments[0].attachments[0].error_message.as_deref(),
+            Some("Failed to download `HW3_graded.pdf`: HTTP 502")
+        );
     }
 }

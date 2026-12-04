@@ -38,6 +38,7 @@ import { demoProvider } from "../lib/demo-provider";
 import { formatLibraryCategory, inferLibraryItemCategory } from "../lib/format";
 import { ipc } from "../lib/ipc";
 import type {
+  AssignmentDetail,
   AssignmentWithSubmissionSummary,
   CourseOverview,
   ExternalSubmissionDto,
@@ -1732,6 +1733,244 @@ describe("CUJ Readers, Course Hub, Split Inspector, My Work & Command Palette Fi
         "Q1: Very Long Question Title That Should Wrap",
       );
       expect(qCell.className).not.toContain("whitespace-nowrap");
+    });
+  });
+
+  // =========================================================================
+  // Undownloaded & failed PDF / submission attachment status & recovery UI
+  // =========================================================================
+  describe("Undownloaded and failed PDF preview & attachment UI", () => {
+    it("shows download failure status, error details, and Retry Course Sync in PdfReader instead of demo-mode copy", async () => {
+      const user = userEvent.setup();
+      const syncStartSpy = vi.spyOn(ipc, "syncStart").mockResolvedValue({
+        runId: "run-retry-1",
+      });
+      const refreshStatusSpy = vi
+        .spyOn(useSyncStore.getState(), "refreshStatus")
+        .mockResolvedValue(undefined);
+      const refreshAutoSpy = vi
+        .spyOn(useSyncStore.getState(), "refreshAutoStatus")
+        .mockResolvedValue(undefined);
+
+      try {
+        renderWithQueryClient(
+          <PdfReader
+            title="IMG_0351-combined_1.pdf"
+            assetUrl={null}
+            localPath={null}
+            sizeBytes={294912}
+            downloadStatus="failed"
+            errorMessage="Failed to download `IMG_0351-combined_1.pdf`: Canvas file download request failed (Too many open files)"
+            courseId={41000}
+          />,
+        );
+
+        expect(screen.getByText("Download failed")).toBeInTheDocument();
+        expect(screen.getByTestId("pdf-error-message")).toHaveTextContent(
+          "Too many open files",
+        );
+        expect(
+          screen.queryByText(/Inline PDF\.js canvas rendering activates/i),
+        ).not.toBeInTheDocument();
+
+        await user.click(
+          screen.getByRole("button", { name: /Retry Course Sync/i }),
+        );
+        await waitFor(() => {
+          expect(syncStartSpy).toHaveBeenCalledWith([41000]);
+        });
+        expect(useUiStore.getState().syncDrawerOpen).toBe(true);
+      } finally {
+        syncStartSpy.mockRestore();
+        refreshStatusSpy.mockRestore();
+        refreshAutoSpy.mockRestore();
+      }
+    });
+
+    it("shows pending download state without demo-mode copy and falls back to desktop copy in Tauri runtime", () => {
+      const { unmount } = renderWithQueryClient(
+        <PdfReader
+          title="Syllabus.pdf"
+          assetUrl={null}
+          localPath={null}
+          downloadStatus="pending"
+          courseId={41000}
+        />,
+      );
+      expect(screen.getByText("Not downloaded")).toBeInTheDocument();
+      expect(
+        screen.getByRole("button", { name: /^Sync Course$/i }),
+      ).toBeInTheDocument();
+      expect(
+        screen.queryByText(/Inline PDF\.js canvas rendering activates/i),
+      ).not.toBeInTheDocument();
+      unmount();
+
+      // Browser/demo fallback still shows demo copy when outside Tauri with no status
+      const { unmount: unmountBrowser } = renderWithQueryClient(
+        <PdfReader title="Demo.pdf" assetUrl={null} localPath={null} />,
+      );
+      expect(
+        screen.getByText(/Inline PDF\.js canvas rendering activates/i),
+      ).toBeInTheDocument();
+      unmountBrowser();
+
+      // Inside Tauri runtime, never show the misleading demo-mode copy even without downloadStatus
+      (
+        window as unknown as { __TAURI_INTERNALS__?: Record<string, unknown> }
+      ).__TAURI_INTERNALS__ = {};
+      try {
+        renderWithQueryClient(
+          <PdfReader
+            title="DesktopMissing.pdf"
+            assetUrl={null}
+            localPath={null}
+            courseId={41000}
+          />,
+        );
+        expect(
+          screen.queryByText(/Inline PDF\.js canvas rendering activates/i),
+        ).not.toBeInTheDocument();
+        expect(
+          screen.getByText(/No local copy of this PDF is stored/i),
+        ).toBeInTheDocument();
+      } finally {
+        delete (
+          window as unknown as { __TAURI_INTERNALS__?: Record<string, unknown> }
+        ).__TAURI_INTERNALS__;
+      }
+    });
+
+    it("surfaces failed download badges in AssignmentSubmissionSplit and passes error details into SplitInspector PdfReader", async () => {
+      const user = userEvent.setup();
+      const detail: AssignmentDetail = {
+        id: 3001,
+        courseId: 41000,
+        courseCode: "BUSN 41000",
+        courseName: "Business Statistics",
+        name: "HW3",
+        htmlUrl: null,
+        dueAt: null,
+        pointsPossible: 100,
+        submissionTypes: ["online_upload"],
+        updatedAt: null,
+        localMdPath: null,
+        snapshotPath: null,
+        snapshotAssetUrl: null,
+        descriptionMd: "Complete HW3.",
+        rubric: [],
+        referencedResources: [],
+        referencedFiles: [],
+        externalPlatform: null,
+        externalToolUrl: null,
+        isQuizLti: false,
+        externalSubmissions: [],
+        commentAttachments: [],
+        submission: {
+          id: 9001,
+          assignmentId: 3001,
+          courseId: 41000,
+          attempt: 1,
+          workflowState: "graded",
+          submissionType: "online_upload",
+          submittedAt: "2025-02-01T12:00:00Z",
+          gradedAt: "2025-02-05T12:00:00Z",
+          score: 98,
+          grade: "98",
+          late: false,
+          missing: false,
+          bodyHtml: null,
+          bodyMd: null,
+          submittedUrl: null,
+          feedbackMdPath: null,
+          attachments: [
+            {
+              id: 5001,
+              submissionId: 9001,
+              assignmentId: 3001,
+              courseId: 41000,
+              displayName: "IMG_0351-combined_1.pdf",
+              filename: "IMG_0351-combined_1.pdf",
+              contentType: "application/pdf",
+              sizeBytes: 294912,
+              sourceUrl: "https://canvas.uchicago.edu/files/5001/download",
+              localPath: null,
+              assetUrl: null,
+              downloadStatus: "failed",
+              errorMessage:
+                "Failed to download `IMG_0351-combined_1.pdf`: HTTP 503 Service Unavailable",
+            },
+          ],
+          comments: [
+            {
+              id: 7001,
+              submissionId: 9001,
+              authorName: "TA",
+              authorId: 12,
+              createdAt: "2025-02-05T12:00:00Z",
+              commentText: "Nice work, see annotated copy.",
+              attachments: [
+                {
+                  id: 8001,
+                  commentId: 7001,
+                  displayName: "HW3_annotated.pdf",
+                  filename: "HW3_annotated.pdf",
+                  contentType: "application/pdf",
+                  sizeBytes: 120000,
+                  localPath: null,
+                  assetUrl: null,
+                  downloadStatus: "failed",
+                  errorMessage: "HTTP 502 Bad Gateway",
+                },
+              ],
+            },
+          ],
+        },
+      };
+
+      const getDetailSpy = vi
+        .spyOn(ipc, "libraryGetAssignmentDetail")
+        .mockResolvedValue(detail);
+
+      try {
+        useUiStore.getState().openInspector({
+          kind: "assignment",
+          assignmentId: 3001,
+          courseId: 41000,
+          title: "HW3",
+        });
+
+        renderWithQueryClient(<SplitInspector />);
+
+        await waitFor(() => {
+          expect(
+            screen.getByText("IMG_0351-combined_1.pdf"),
+          ).toBeInTheDocument();
+        });
+
+        // Both submitted file and comment attachment show Download failed badges & Details buttons
+        expect(screen.getAllByText("Download failed").length).toBe(2);
+        const detailsButtons = screen.getAllByRole("button", {
+          name: "Details",
+        });
+        expect(detailsButtons.length).toBe(2);
+
+        // Clicking Details on the submitted PDF opens PdfReader with the real error & Retry CTA
+        await user.click(detailsButtons[0]);
+        await waitFor(() => {
+          expect(screen.getByTestId("pdf-error-message")).toHaveTextContent(
+            "HTTP 503 Service Unavailable",
+          );
+        });
+        expect(
+          screen.getByRole("button", { name: /Retry Course Sync/i }),
+        ).toBeInTheDocument();
+        expect(
+          screen.queryByText(/Inline PDF\.js canvas rendering activates/i),
+        ).not.toBeInTheDocument();
+      } finally {
+        getDetailSpy.mockRestore();
+      }
     });
   });
 });

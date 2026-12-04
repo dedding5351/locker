@@ -839,6 +839,8 @@ pub struct SubmissionCommentAttachmentDto {
     pub local_path: Option<String>,
     pub asset_url: Option<String>,
     pub download_status: String,
+    #[serde(default)]
+    pub error_message: Option<String>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -1033,6 +1035,8 @@ pub struct LibraryItem {
     pub category: LibraryItemCategory,
     pub size_bytes: Option<i64>,
     pub status: String,
+    #[serde(default)]
+    pub error_message: Option<String>,
     pub domain: Option<String>,
     pub original_url: Option<String>,
     pub local_path: Option<String>,

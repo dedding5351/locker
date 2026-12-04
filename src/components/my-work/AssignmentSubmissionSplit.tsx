@@ -179,7 +179,7 @@ export function AssignmentSubmissionSplit({
         localPath: att.localPath ?? null,
         assetUrl: att.assetUrl ?? null,
         downloadStatus: att.downloadStatus,
-        errorMessage: null,
+        errorMessage: att.errorMessage ?? null,
       },
       courseId: detail!.courseId,
       title: att.displayName,
@@ -200,6 +200,7 @@ export function AssignmentSubmissionSplit({
         category: inferLibraryItemCategory(file.contentType, file.filename),
         sizeBytes: file.sizeBytes,
         status: file.downloadStatus,
+        errorMessage: file.errorMessage ?? null,
         domain: null,
         originalUrl: null,
         localPath: file.localPath ?? null,
@@ -690,6 +691,15 @@ export function AssignmentSubmissionSplit({
                             att.contentType,
                             att.filename,
                           );
+                          const attFailed =
+                            !att.localPath &&
+                            (att.downloadStatus === "failed" ||
+                              Boolean(att.errorMessage?.trim()));
+                          const attPending =
+                            !att.localPath &&
+                            !attFailed &&
+                            (att.downloadStatus === "pending" ||
+                              att.downloadStatus === "skipped");
                           return (
                             <div
                               key={att.id}
@@ -708,12 +718,37 @@ export function AssignmentSubmissionSplit({
                                   )}
                                 </div>
                                 <div className="min-w-0">
-                                  <p className="text-[13.5px] font-medium text-foreground truncate">
-                                    {att.displayName}
-                                  </p>
+                                  <div className="flex flex-wrap items-center gap-1.5">
+                                    <p className="text-[13.5px] font-medium text-foreground truncate">
+                                      {att.displayName}
+                                    </p>
+                                    {attFailed && (
+                                      <Badge
+                                        variant="destructive"
+                                        title={att.errorMessage ?? undefined}
+                                      >
+                                        Download failed
+                                      </Badge>
+                                    )}
+                                    {attPending && (
+                                      <Badge variant="secondary">
+                                        {att.downloadStatus === "skipped"
+                                          ? "Skipped"
+                                          : "Pending"}
+                                      </Badge>
+                                    )}
+                                  </div>
                                   <p className="text-xs text-muted-foreground tabular-nums">
                                     {formatBytes(att.sizeBytes)}
                                   </p>
+                                  {attFailed && att.errorMessage && (
+                                    <p
+                                      className="mt-0.5 text-[11px] text-[var(--status-warning)] truncate"
+                                      title={att.errorMessage}
+                                    >
+                                      {att.errorMessage}
+                                    </p>
+                                  )}
                                 </div>
                               </button>
                               <div className="flex items-center gap-1 shrink-0">
@@ -722,7 +757,7 @@ export function AssignmentSubmissionSplit({
                                   variant="secondary"
                                   onClick={() => handlePreviewAttachment(att)}
                                 >
-                                  Preview
+                                  {attFailed ? "Details" : "Preview"}
                                 </Button>
                                 {att.localPath && (
                                   <Button
@@ -836,66 +871,98 @@ export function AssignmentSubmissionSplit({
                                   data-testid={`comment-attachments-${c.id}`}
                                   className="pt-1 space-y-1.5"
                                 >
-                                  {commentAtts.map((att) => (
-                                    <div
-                                      key={att.id}
-                                      className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border/70 bg-[var(--surface-sunken)]/60 px-2.5 py-1.5"
-                                    >
-                                      <button
-                                        type="button"
-                                        onClick={() =>
-                                          handlePreviewCommentAttachment(att)
-                                        }
-                                        className="flex items-center gap-2 min-w-0 flex-1 text-left cursor-pointer"
+                                  {commentAtts.map((att) => {
+                                    const cAttFailed =
+                                      !att.localPath &&
+                                      (att.downloadStatus === "failed" ||
+                                        Boolean(att.errorMessage?.trim()));
+                                    const cAttPending =
+                                      !att.localPath &&
+                                      !cAttFailed &&
+                                      (att.downloadStatus === "pending" ||
+                                        att.downloadStatus === "skipped");
+                                    return (
+                                      <div
+                                        key={att.id}
+                                        className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border/70 bg-[var(--surface-sunken)]/60 px-2.5 py-1.5"
                                       >
-                                        <Paperclip className="size-3.5 text-muted-foreground shrink-0" />
-                                        <span className="text-xs font-medium text-foreground truncate">
-                                          {att.displayName}
-                                        </span>
-                                        <span className="text-[11px] text-muted-foreground tabular-nums shrink-0">
-                                          {formatBytes(att.sizeBytes)}
-                                        </span>
-                                      </button>
-                                      <div className="flex items-center gap-1 shrink-0">
-                                        <Button
-                                          size="xs"
-                                          variant="secondary"
+                                        <button
+                                          type="button"
                                           onClick={() =>
                                             handlePreviewCommentAttachment(att)
                                           }
+                                          className="flex items-center gap-2 min-w-0 flex-1 text-left cursor-pointer"
                                         >
-                                          Preview
-                                        </Button>
-                                        {att.localPath && (
+                                          <Paperclip className="size-3.5 text-muted-foreground shrink-0" />
+                                          <span className="text-xs font-medium text-foreground truncate">
+                                            {att.displayName}
+                                          </span>
+                                          {cAttFailed && (
+                                            <Badge
+                                              variant="destructive"
+                                              title={
+                                                att.errorMessage ?? undefined
+                                              }
+                                            >
+                                              Download failed
+                                            </Badge>
+                                          )}
+                                          {cAttPending && (
+                                            <Badge variant="secondary">
+                                              {att.downloadStatus === "skipped"
+                                                ? "Skipped"
+                                                : "Pending"}
+                                            </Badge>
+                                          )}
+                                          <span className="text-[11px] text-muted-foreground tabular-nums shrink-0">
+                                            {formatBytes(att.sizeBytes)}
+                                          </span>
+                                        </button>
+                                        <div className="flex items-center gap-1 shrink-0">
                                           <Button
-                                            size="icon-sm"
-                                            variant="ghost"
-                                            className="size-6"
-                                            aria-label={`Reveal ${att.displayName} in ${fileManagerName()}`}
-                                            onClick={() => {
-                                              void ipc
-                                                .vaultRevealInOs(att.localPath!)
-                                                .then(() =>
-                                                  showToast(
-                                                    `Revealed attachment in ${fileManagerName()}.`,
-                                                    "info",
-                                                  ),
-                                                )
-                                                .catch((err) =>
-                                                  showToast(
-                                                    normalizeIpcError(err)
-                                                      .message,
-                                                    "error",
-                                                  ),
-                                                );
-                                            }}
+                                            size="xs"
+                                            variant="secondary"
+                                            onClick={() =>
+                                              handlePreviewCommentAttachment(
+                                                att,
+                                              )
+                                            }
                                           >
-                                            <FolderOpen className="size-3.5" />
+                                            {cAttFailed ? "Details" : "Preview"}
                                           </Button>
-                                        )}
+                                          {att.localPath && (
+                                            <Button
+                                              size="icon-sm"
+                                              variant="ghost"
+                                              className="size-6"
+                                              aria-label={`Reveal ${att.displayName} in ${fileManagerName()}`}
+                                              onClick={() => {
+                                                void ipc
+                                                  .vaultRevealInOs(
+                                                    att.localPath!,
+                                                  )
+                                                  .then(() =>
+                                                    showToast(
+                                                      `Revealed attachment in ${fileManagerName()}.`,
+                                                      "info",
+                                                    ),
+                                                  )
+                                                  .catch((err) =>
+                                                    showToast(
+                                                      normalizeIpcError(err)
+                                                        .message,
+                                                      "error",
+                                                    ),
+                                                  );
+                                              }}
+                                            >
+                                              <FolderOpen className="size-3.5" />
+                                            </Button>
+                                          )}
+                                        </div>
                                       </div>
-                                    </div>
-                                  ))}
+                                    );
+                                  })}
                                 </div>
                               )}
                             </div>
@@ -922,37 +989,63 @@ export function AssignmentSubmissionSplit({
                           Feedback Attachments ({orphanAtts.length})
                         </p>
                         <div className="divide-y divide-border overflow-hidden rounded-xl border border-border/70 bg-card">
-                          {orphanAtts.map((att) => (
-                            <div
-                              key={att.id}
-                              className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5"
-                            >
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  handlePreviewCommentAttachment(att)
-                                }
-                                className="flex items-center gap-2 min-w-0 flex-1 text-left cursor-pointer"
+                          {orphanAtts.map((att) => {
+                            const oAttFailed =
+                              !att.localPath &&
+                              (att.downloadStatus === "failed" ||
+                                Boolean(att.errorMessage?.trim()));
+                            const oAttPending =
+                              !att.localPath &&
+                              !oAttFailed &&
+                              (att.downloadStatus === "pending" ||
+                                att.downloadStatus === "skipped");
+                            return (
+                              <div
+                                key={att.id}
+                                className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5"
                               >
-                                <Paperclip className="size-3.5 text-muted-foreground shrink-0" />
-                                <span className="text-[13px] font-medium text-foreground truncate">
-                                  {att.displayName}
-                                </span>
-                                <span className="text-xs text-muted-foreground tabular-nums shrink-0">
-                                  {formatBytes(att.sizeBytes)}
-                                </span>
-                              </button>
-                              <Button
-                                size="xs"
-                                variant="secondary"
-                                onClick={() =>
-                                  handlePreviewCommentAttachment(att)
-                                }
-                              >
-                                Preview
-                              </Button>
-                            </div>
-                          ))}
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    handlePreviewCommentAttachment(att)
+                                  }
+                                  className="flex items-center gap-2 min-w-0 flex-1 text-left cursor-pointer"
+                                >
+                                  <Paperclip className="size-3.5 text-muted-foreground shrink-0" />
+                                  <span className="text-[13px] font-medium text-foreground truncate">
+                                    {att.displayName}
+                                  </span>
+                                  {oAttFailed && (
+                                    <Badge
+                                      variant="destructive"
+                                      title={att.errorMessage ?? undefined}
+                                    >
+                                      Download failed
+                                    </Badge>
+                                  )}
+                                  {oAttPending && (
+                                    <Badge variant="secondary">
+                                      {att.downloadStatus === "skipped"
+                                        ? "Skipped"
+                                        : "Pending"}
+                                    </Badge>
+                                  )}
+                                  <span className="text-xs text-muted-foreground tabular-nums shrink-0">
+                                    {formatBytes(att.sizeBytes)}
+                                  </span>
+                                </button>
+                                <Button
+                                  size="xs"
+                                  variant="secondary"
+                                  onClick={() =>
+                                    handlePreviewCommentAttachment(att)
+                                  }
+                                >
+                                  {oAttFailed ? "Details" : "Preview"}
+                                </Button>
+                              </div>
+                            );
+                          })}
                         </div>
                       </section>
                     );

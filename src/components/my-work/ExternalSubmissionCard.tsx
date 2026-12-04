@@ -415,6 +415,9 @@ export function ExternalSubmissionCard({
                 assetUrl={activePdfFile.assetUrl}
                 localPath={activePdfFile.localPath}
                 sizeBytes={activePdfFile.sizeBytes}
+                downloadStatus={activePdfFile.downloadStatus}
+                errorMessage={activePdfFile.errorMessage}
+                courseId={courseId}
               />
             </div>
           )}

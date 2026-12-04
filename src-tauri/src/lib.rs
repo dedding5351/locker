@@ -502,6 +502,87 @@ pub(crate) fn is_allowed_main_window_navigation(url: &url::Url) -> bool {
     }
 }
 
+/// Raises the process soft `RLIMIT_NOFILE` file-descriptor limit on Unix/macOS so large
+/// multi-course syncs do not exhaust `launchd`'s default 256-FD soft cap (`EMFILE`) when
+/// launched from Finder or the Dock. No-op on non-Unix platforms. Never panics.
+#[cfg(unix)]
+pub fn raise_nofile_limit() {
+    const DESIRED_TARGETS: [libc::rlim_t; 3] = [10_240, 4_096, 1_024];
+
+    let mut limit = libc::rlimit {
+        rlim_cur: 0,
+        rlim_max: 0,
+    };
+
+    // SAFETY: `getrlimit` writes into the valid `rlimit` struct pointer.
+    let rc = unsafe { libc::getrlimit(libc::RLIMIT_NOFILE, &mut limit) };
+    if rc != 0 {
+        let err = std::io::Error::last_os_error();
+        tracing::warn!(error = %err, "Failed to query RLIMIT_NOFILE via getrlimit");
+        return;
+    }
+
+    let prior_cur = limit.rlim_cur;
+    let max = limit.rlim_max;
+    let mut last_attempted: Option<libc::rlim_t> = None;
+
+    for desired in DESIRED_TARGETS {
+        let target = if max != libc::RLIM_INFINITY {
+            desired.min(max)
+        } else {
+            desired
+        };
+
+        if target <= prior_cur {
+            tracing::debug!(
+                rlim_cur = prior_cur,
+                rlim_max = max,
+                "RLIMIT_NOFILE soft limit already meets or exceeds target"
+            );
+            return;
+        }
+
+        if last_attempted == Some(target) {
+            continue;
+        }
+        last_attempted = Some(target);
+
+        let new_limit = libc::rlimit {
+            rlim_cur: target,
+            rlim_max: max,
+        };
+
+        // SAFETY: `setrlimit` reads from the valid `rlimit` struct pointer.
+        let set_rc = unsafe { libc::setrlimit(libc::RLIMIT_NOFILE, &new_limit) };
+        if set_rc == 0 {
+            tracing::debug!(
+                prior_cur,
+                new_cur = target,
+                rlim_max = max,
+                "Raised soft RLIMIT_NOFILE"
+            );
+            return;
+        }
+
+        let err = std::io::Error::last_os_error();
+        let is_einval = err.raw_os_error() == Some(libc::EINVAL);
+        tracing::warn!(
+            prior_cur,
+            attempted = target,
+            rlim_max = max,
+            error = %err,
+            "Failed to raise soft RLIMIT_NOFILE"
+        );
+        if !is_einval {
+            return;
+        }
+    }
+}
+
+/// Raises the process soft `RLIMIT_NOFILE` file-descriptor limit (no-op on non-Unix platforms).
+#[cfg(not(unix))]
+pub fn raise_nofile_limit() {}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let _ = tracing_subscriber::fmt()
@@ -510,6 +591,8 @@ pub fn run() {
                 .unwrap_or_else(|_| tracing_subscriber::EnvFilter::new("locker=info")),
         )
         .try_init();
+
+    raise_nofile_limit();
 
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
@@ -990,5 +1073,38 @@ mod tests {
             .switch_vault_root(protected_app_data.path().join("nested"))
             .unwrap_err();
         assert_eq!(err.code(), LockerErrorCode::CanvasForbidden);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn raise_nofile_limit_preserves_or_raises_soft_limit() {
+        let mut before = libc::rlimit {
+            rlim_cur: 0,
+            rlim_max: 0,
+        };
+        assert_eq!(
+            unsafe { libc::getrlimit(libc::RLIMIT_NOFILE, &mut before) },
+            0,
+            "getrlimit before raise_nofile_limit must succeed"
+        );
+
+        super::raise_nofile_limit();
+
+        let mut after = libc::rlimit {
+            rlim_cur: 0,
+            rlim_max: 0,
+        };
+        assert_eq!(
+            unsafe { libc::getrlimit(libc::RLIMIT_NOFILE, &mut after) },
+            0,
+            "getrlimit after raise_nofile_limit must succeed"
+        );
+        assert!(
+            after.rlim_cur >= before.rlim_cur,
+            "soft RLIMIT_NOFILE must not decrease: before={}, after={}",
+            before.rlim_cur,
+            after.rlim_cur
+        );
+        assert_eq!(after.rlim_max, before.rlim_max);
     }
 }

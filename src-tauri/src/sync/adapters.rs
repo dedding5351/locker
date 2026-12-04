@@ -335,19 +335,24 @@ impl CanvasSyncSource for CanvasClientSyncSource {
         dest_path: &'a Path,
     ) -> BoxFuture<'a, LockerResult<u64>> {
         Box::pin(async move {
+            // Send the HTTP download request and await response headers before creating any
+            // local directory or file descriptor so failed/redirecting/DNS-failing requests
+            // never hold open file handles or touch disk.
+            let stream = self.client.get_bytes_stream(download_url).await?;
+
             if let Some(parent) = dest_path.parent() {
                 tokio::fs::create_dir_all(parent).await?;
             }
             let mut file = tokio::fs::File::create(dest_path).await?;
-            match self
-                .client
-                .download_canvas_file_to_writer(download_url, &mut file)
-                .await
-            {
-                Ok(meta) => {
-                    file.sync_all().await?;
-                    Ok(meta.bytes_written)
-                }
+            let write_result = async {
+                let meta = stream.write_to(&mut file).await?;
+                file.sync_all().await?;
+                Ok::<u64, LockerError>(meta.bytes_written)
+            }
+            .await;
+
+            match write_result {
+                Ok(bytes_written) => Ok(bytes_written),
                 Err(err) => {
                     drop(file);
                     let _ = tokio::fs::remove_file(dest_path).await;
@@ -3368,5 +3373,74 @@ impl SearchIndexer for FtsSearchIndexer {
                 body: parts.join("\n\n"),
             },
         )
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use axum::http::StatusCode;
+    use axum::routing::get;
+    use axum::Router;
+    use tokio::net::TcpListener;
+
+    use super::*;
+    use crate::auth::StoredCredential;
+
+    #[tokio::test]
+    async fn download_to_path_does_not_create_file_when_http_request_fails() {
+        let app = Router::new()
+            .route("/fail-404", get(|| async { StatusCode::NOT_FOUND }))
+            .route(
+                "/ok-file",
+                get(|| async { (StatusCode::OK, "hello locker") }),
+            );
+
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        let server_handle = tokio::spawn(async move {
+            let _ = axum::serve(listener, app).await;
+        });
+
+        let base_url = format!("http://{addr}");
+        let client = CanvasClient::with_config(
+            StoredCredential::PersonalAccessToken {
+                base_url: base_url.clone(),
+                token: "test-token".to_string(),
+            },
+            CanvasClientConfig {
+                allow_localhost_http: true,
+                max_retries: 0,
+                ..CanvasClientConfig::default()
+            },
+        )
+        .unwrap();
+        let source = CanvasClientSyncSource::new(client, "inst-test");
+
+        let tmp = tempfile::TempDir::new().unwrap();
+        let failed_dir = tmp.path().join("deferred-parent");
+        let failed_dest = failed_dir.join("should-not-exist.tmp");
+
+        let err = source
+            .download_to_path(&format!("{base_url}/fail-404"), &failed_dest)
+            .await
+            .expect_err("404 download must fail");
+        assert!(
+            !failed_dest.exists(),
+            "dest_path must not be created when HTTP download fails (err={err})"
+        );
+        assert!(
+            !failed_dir.exists(),
+            "parent directory must not be created before HTTP headers succeed"
+        );
+
+        let ok_dest = tmp.path().join("ok-parent").join("downloaded.bin");
+        let written = source
+            .download_to_path(&format!("{base_url}/ok-file"), &ok_dest)
+            .await
+            .expect("200 download must succeed");
+        assert_eq!(written, 12);
+        assert_eq!(fs::read(&ok_dest).unwrap(), b"hello locker");
+
+        server_handle.abort();
     }
 }

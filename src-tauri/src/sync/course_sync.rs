@@ -2157,14 +2157,33 @@ impl CourseSyncEngine {
                                 link_label: cfile.anchor_text.clone(),
                             })?;
 
-                        discovered_files.entry(cfile.file_id).or_insert_with(|| {
-                            DiscoveredCanvasFileInfo {
+                        discovered_files
+                            .entry(cfile.file_id)
+                            .and_modify(|existing| {
+                                if existing.verifier.is_none() && cfile.verifier.is_some() {
+                                    existing.verifier = cfile.verifier.clone();
+                                    existing.raw_url = Some(cfile.raw_url.clone());
+                                }
+                                if existing
+                                    .label
+                                    .as_deref()
+                                    .map(str::trim)
+                                    .is_none_or(str::is_empty)
+                                    && cfile
+                                        .anchor_text
+                                        .as_deref()
+                                        .map(str::trim)
+                                        .is_some_and(|s| !s.is_empty())
+                                {
+                                    existing.label = cfile.anchor_text.clone();
+                                }
+                            })
+                            .or_insert_with(|| DiscoveredCanvasFileInfo {
                                 local_file_id: local_fid,
                                 verifier: cfile.verifier.clone(),
                                 raw_url: Some(cfile.raw_url.clone()),
                                 label: cfile.anchor_text.clone(),
-                            }
-                        });
+                            });
                         if let Some(ref ml) = doc.module_label {
                             file_module_labels
                                 .entry(local_fid)
@@ -2212,14 +2231,33 @@ impl CourseSyncEngine {
                                 target_id: local_fid.to_string(),
                                 link_label: cfile.anchor_text.clone(),
                             })?;
-                        discovered_files.entry(cfile.file_id).or_insert_with(|| {
-                            DiscoveredCanvasFileInfo {
+                        discovered_files
+                            .entry(cfile.file_id)
+                            .and_modify(|existing| {
+                                if existing.verifier.is_none() && cfile.verifier.is_some() {
+                                    existing.verifier = cfile.verifier.clone();
+                                    existing.raw_url = Some(cfile.raw_url.clone());
+                                }
+                                if existing
+                                    .label
+                                    .as_deref()
+                                    .map(str::trim)
+                                    .is_none_or(str::is_empty)
+                                    && cfile
+                                        .anchor_text
+                                        .as_deref()
+                                        .map(str::trim)
+                                        .is_some_and(|s| !s.is_empty())
+                                {
+                                    existing.label = cfile.anchor_text.clone();
+                                }
+                            })
+                            .or_insert_with(|| DiscoveredCanvasFileInfo {
                                 local_file_id: local_fid,
                                 verifier: cfile.verifier.clone(),
                                 raw_url: Some(cfile.raw_url.clone()),
                                 label: cfile.anchor_text.clone(),
-                            }
-                        });
+                            });
                         if let Some(ref ml) = mod_label {
                             file_module_labels
                                 .entry(local_fid)
@@ -2324,7 +2362,11 @@ impl CourseSyncEngine {
                                 account_id.as_deref(),
                                 course_id,
                                 SyncStage::EmbeddedFiles,
-                                format!("Embedded Canvas file {raw_fid} unavailable: {err}"),
+                                format_embedded_canvas_file_unavailable_warning(
+                                    raw_fid,
+                                    label.as_deref(),
+                                    &err,
+                                ),
                                 progress,
                             );
                         }
@@ -2600,7 +2642,17 @@ impl CourseSyncEngine {
                             }
                             Err(err) => {
                                 let _ = std::fs::remove_file(&temp_path);
-                                let msg = format!("Failed to download `{display_name}`: {err}");
+                                tracing::warn!(
+                                    display_name = %display_name,
+                                    code = ?err.code(),
+                                    message = %err,
+                                    details = err.details(),
+                                    "Binary download failed"
+                                );
+                                let msg = format!(
+                                    "Failed to download `{display_name}`: {}",
+                                    err.display_with_details()
+                                );
                                 match job {
                                     DownloadJob::CourseFile { file_id, .. } => {
                                         let _ = storage.mark_file_failed(file_id, &msg);
@@ -6090,4 +6142,43 @@ fn is_recently_fetched_within_hours(fetched_at: Option<&str>, hours: i64) -> boo
             chrono::Utc::now().signed_duration_since(dt.with_timezone(&chrono::Utc))
                 < chrono::Duration::hours(hours)
         })
+}
+
+fn format_embedded_canvas_file_unavailable_warning(
+    raw_fid: i64,
+    label: Option<&str>,
+    err: &LockerError,
+) -> String {
+    match label.map(str::trim).filter(|s| !s.is_empty()) {
+        Some(trimmed) => {
+            format!("Embedded Canvas file {raw_fid} (\"{trimmed}\") unavailable: {err}")
+        }
+        None => format!("Embedded Canvas file {raw_fid} unavailable: {err}"),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn embedded_canvas_file_warning_includes_anchor_label_when_present() {
+        let err = LockerError::canvas_forbidden("HTTP 403 Forbidden");
+        assert_eq!(
+            format_embedded_canvas_file_unavailable_warning(
+                15120752,
+                Some("  Week 4 Lecture Slides.pdf  "),
+                &err,
+            ),
+            "Embedded Canvas file 15120752 (\"Week 4 Lecture Slides.pdf\") unavailable: HTTP 403 Forbidden"
+        );
+        assert_eq!(
+            format_embedded_canvas_file_unavailable_warning(15120752, None, &err),
+            "Embedded Canvas file 15120752 unavailable: HTTP 403 Forbidden"
+        );
+        assert_eq!(
+            format_embedded_canvas_file_unavailable_warning(15120752, Some("   "), &err),
+            "Embedded Canvas file 15120752 unavailable: HTTP 403 Forbidden"
+        );
+    }
 }

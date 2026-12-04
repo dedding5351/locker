@@ -90,7 +90,8 @@ impl Database {
 
         let manager = SqliteConnectionManager::file(&db_path);
         let pool = Pool::builder()
-            .max_size(16)
+            .max_size(8)
+            .min_idle(Some(2))
             .connection_customizer(Box::new(LockerConnectionCustomizer))
             .build(manager)?;
 

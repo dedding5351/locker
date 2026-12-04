@@ -157,6 +157,37 @@ impl LockerError {
         }
     }
 
+    pub fn details(&self) -> Option<&str> {
+        match self {
+            Self::AuthRequired { details, .. }
+            | Self::Network { details, .. }
+            | Self::CanvasForbidden { details, .. }
+            | Self::VaultIo { details, .. }
+            | Self::Db { details, .. }
+            | Self::InvalidInput { details, .. }
+            | Self::Cancelled { details, .. }
+            | Self::Internal { details, .. } => details.as_deref(),
+        }
+    }
+
+    pub fn display_with_details(&self) -> String {
+        let (message, details) = match self {
+            Self::AuthRequired { message, details }
+            | Self::Network { message, details }
+            | Self::CanvasForbidden { message, details }
+            | Self::VaultIo { message, details }
+            | Self::Db { message, details }
+            | Self::InvalidInput { message, details }
+            | Self::Cancelled { message, details }
+            | Self::Internal { message, details } => (message, details.as_deref()),
+        };
+
+        match details.map(str::trim).filter(|d| !d.is_empty()) {
+            Some(d) if !message.contains(d) => format!("{message} ({d})"),
+            _ => message.clone(),
+        }
+    }
+
     pub fn to_payload(&self) -> LockerErrorPayload {
         match self {
             Self::AuthRequired { message, details }
@@ -223,5 +254,50 @@ impl From<serde_json::Error> for LockerError {
 impl From<url::ParseError> for LockerError {
     fn from(err: url::ParseError) -> Self {
         Self::invalid_input("Invalid URL").with_details(err.to_string())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn display_with_details_formats_all_cases_cleanly() {
+        let with_details = LockerError::vault_io("Vault filesystem operation failed")
+            .with_details("Too many open files (os error 24)");
+        assert_eq!(
+            with_details.details(),
+            Some("Too many open files (os error 24)")
+        );
+        assert_eq!(
+            with_details.to_string(),
+            "Vault filesystem operation failed"
+        );
+        assert_eq!(
+            with_details.display_with_details(),
+            "Vault filesystem operation failed (Too many open files (os error 24))"
+        );
+
+        let without_details = LockerError::network("Canvas request failed");
+        assert_eq!(without_details.details(), None);
+        assert_eq!(
+            without_details.display_with_details(),
+            "Canvas request failed"
+        );
+
+        let empty_details = LockerError::network("Canvas request failed").with_details("   ");
+        assert_eq!(empty_details.details(), Some("   "));
+        assert_eq!(
+            empty_details.display_with_details(),
+            "Canvas request failed"
+        );
+
+        let duplicate_details =
+            LockerError::network("Canvas API returned HTTP 503 Service Unavailable")
+                .with_details("HTTP 503");
+        assert_eq!(
+            duplicate_details.display_with_details(),
+            "Canvas API returned HTTP 503 Service Unavailable"
+        );
     }
 }

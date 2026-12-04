@@ -148,6 +148,8 @@ impl ExternalHttpClient {
         let client = reqwest::Client::builder()
             .cookie_store(false)
             .redirect(reqwest::redirect::Policy::none())
+            .pool_max_idle_per_host(2)
+            .pool_idle_timeout(Some(Duration::from_secs(10)))
             .dns_resolver(Arc::new(SsrfGuardingDnsResolver::new(
                 config.allow_loopback_for_tests,
             )))
@@ -560,11 +562,15 @@ impl ExternalHttpClient {
 }
 
 fn ssrf_downgrade(final_url: Option<Url>, rej: SsrfRejection) -> FetchOutcome {
+    let reason = match &rej {
+        SsrfRejection::DnsResolutionFailed { .. } => rej.to_string(),
+        _ => format!("Blocked by SSRF guard: {rej}"),
+    };
     FetchOutcome::Downgraded {
         final_url,
         status: LinkedResourceStatus::Unreachable,
         http_status: None,
-        reason: format!("Blocked by SSRF guard: {rej}"),
+        reason,
     }
 }
 

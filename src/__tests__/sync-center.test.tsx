@@ -6,7 +6,12 @@ import { demoProvider } from "../lib/demo-provider";
 import { ipc } from "../lib/ipc";
 import { useSyncStore } from "../stores/sync-store";
 import { useUiStore } from "../stores/ui-store";
-import { SyncDrawer, SyncView } from "../components/sync/SyncDrawer";
+import {
+  SyncDrawer,
+  SyncView,
+  isInformationalSyncNote,
+  partitionSyncWarnings,
+} from "../components/sync/SyncDrawer";
 import { AppShell } from "../components/layout/AppShell";
 import { TooltipProvider } from "../components/ui/tooltip";
 import { createTestQueryClient, renderWithQueryClient } from "./test-utils";
@@ -395,5 +400,220 @@ describe("Sync Center UI & metadata resolution", () => {
     ).toBeInTheDocument();
 
     cancelSpy.mockRestore();
+  });
+
+  it("classifies informational fallback notes separately from actionable sync warnings", () => {
+    const informationalMessages = [
+      "Pages disabled or not enabled for this course — fetching front page and any pages linked from Modules instead",
+      "Pages index restricted — fetching front page and pages linked from Modules instead",
+      "Files tab restricted — harvesting files from Modules, Pages, and Assignments instead",
+      "Files tab unavailable — harvesting files from Modules, Pages, and Assignments instead",
+      "PHIL 204: Files tab restricted by instructor (HTTP 403) — recovered 2 files directly from Modules and Pages.",
+      "Files tab disabled by professor (403) — recovered 2 files from Modules & Pages instead.",
+      "Modules not enabled for this course — continuing with remaining course surfaces",
+      "Assignments tab restricted — skipping assignments",
+      "Announcements unavailable for this course",
+      "Discussions tab restricted for this course",
+      "Skipped CS 101 — Demo Vault course is offline",
+    ];
+    for (const message of informationalMessages) {
+      expect(isInformationalSyncNote(message)).toBe(true);
+    }
+
+    const actionableMessages = [
+      "Failed to download syllabus.pdf (500)",
+      "Download failed for lecture-04.pdf: External download DNS resolution failed",
+      "Embedded file 9921 (Week 2 Slides) could not be resolved (HTTP 403)",
+      "Embedded file 9922 (Lab Handout) not found (HTTP 404)",
+      "Skipped CS 201 — account `Westbridge` is disconnected",
+      "Course sync failed: Canvas session expired",
+      "Vault filesystem operation failed: Too many open files",
+      "",
+    ];
+    for (const message of actionableMessages) {
+      expect(isInformationalSyncNote(message)).toBe(false);
+    }
+
+    const partitioned = partitionSyncWarnings([
+      {
+        runId: "run-mix",
+        courseId: 101,
+        stage: "pages",
+        message: informationalMessages[0],
+      },
+      {
+        runId: "run-mix",
+        courseId: 101,
+        stage: "downloads",
+        message: actionableMessages[0],
+      },
+      {
+        runId: "run-mix",
+        courseId: 102,
+        stage: "files",
+        message: informationalMessages[2],
+      },
+    ]);
+    expect(partitioned.issues.map((w) => w.message)).toEqual([
+      actionableMessages[0],
+    ]);
+    expect(partitioned.notes.map((w) => w.message)).toEqual([
+      informationalMessages[0],
+      informationalMessages[2],
+    ]);
+  });
+
+  it("prioritizes actionable warnings above collapsed informational fallback notes when both are present", async () => {
+    const user = userEvent.setup();
+    useSyncStore.setState({
+      snapshot: {
+        ...useSyncStore.getState().snapshot,
+        runId: "run-mixed-1",
+        status: "partial",
+        coursesTotal: 3,
+        coursesDone: 3,
+        warnings: [
+          {
+            runId: "run-mixed-1",
+            accountId: "westbridge",
+            courseId: 101,
+            stage: "pages",
+            message:
+              "Pages disabled or not enabled for this course — fetching front page and any pages linked from Modules instead",
+          },
+          {
+            runId: "run-mixed-1",
+            accountId: "westbridge",
+            courseId: 101,
+            stage: "downloads",
+            message: "Failed to download lecture-07.pdf (503)",
+          },
+          {
+            runId: "run-mixed-1",
+            accountId: "westbridge",
+            courseId: 102,
+            stage: "files",
+            message:
+              "Files tab restricted — harvesting files from Modules, Pages, and Assignments instead",
+          },
+          {
+            runId: "run-mixed-1",
+            accountId: "westbridge",
+            courseId: 103,
+            stage: "embedded_files",
+            message:
+              "Embedded file 4412 (Midterm Review) inaccessible (HTTP 403)",
+          },
+          {
+            runId: "run-mixed-1",
+            accountId: "westbridge",
+            courseId: 103,
+            stage: "files",
+            message:
+              "Files tab unavailable — harvesting files from Modules, Pages, and Assignments instead",
+          },
+        ],
+      },
+    });
+
+    renderWithQueryClient(<SyncView />);
+
+    const card = await screen.findByTestId("sync-warnings-card");
+    expect(
+      within(card).getByText("Sync warnings (2) · 3 notes"),
+    ).toBeInTheDocument();
+
+    // Actionable issues are immediately visible at the top
+    const issuesList = within(card).getByTestId("sync-actionable-warnings");
+    expect(
+      within(issuesList).getByText("Failed to download lecture-07.pdf (503)"),
+    ).toBeInTheDocument();
+    expect(
+      within(issuesList).getByText(
+        "Embedded file 4412 (Midterm Review) inaccessible (HTTP 403)",
+      ),
+    ).toBeInTheDocument();
+
+    // Informational fallback notes are separated into a collapsed subsection by default
+    const notesSection = within(card).getByTestId("sync-informational-notes");
+    const notesToggle = within(notesSection).getByRole("button", {
+      name: /Course tab fallbacks & notes \(3\)/i,
+    });
+    expect(notesToggle).toBeInTheDocument();
+    expect(
+      within(notesSection).queryByText(/Files tab restricted/i),
+    ).not.toBeInTheDocument();
+
+    // Expanding the subsection reveals the fallback notes
+    await user.click(notesToggle);
+    expect(
+      within(notesSection).getByText(/Pages disabled or not enabled/i),
+    ).toBeInTheDocument();
+    expect(
+      within(notesSection).getByText(/Files tab restricted/i),
+    ).toBeInTheDocument();
+    expect(
+      within(notesSection).getByText(/Files tab unavailable/i),
+    ).toBeInTheDocument();
+
+    // Dismiss button clears the entire card
+    await user.click(
+      within(card).getByRole("button", { name: "Dismiss sync warnings" }),
+    );
+    expect(screen.queryByTestId("sync-warnings-card")).not.toBeInTheDocument();
+  });
+
+  it("renders informational fallback notes cleanly without warning framing when zero actionable issues exist, and supports dismissing", async () => {
+    const user = userEvent.setup();
+    useSyncStore.setState({
+      snapshot: {
+        ...useSyncStore.getState().snapshot,
+        runId: "run-notes-only-1",
+        status: "partial",
+        coursesTotal: 2,
+        coursesDone: 2,
+        warnings: [
+          {
+            runId: "run-notes-only-1",
+            accountId: "demo-univ",
+            courseId: 204,
+            stage: "files",
+            message:
+              "PHIL 204: Files tab restricted by instructor (HTTP 403) — recovered 2 files directly from Modules and Pages.",
+          },
+          {
+            runId: "run-notes-only-1",
+            accountId: "westbridge",
+            courseId: 205,
+            stage: "pages",
+            message:
+              "Pages index restricted — fetching front page and pages linked from Modules instead",
+          },
+        ],
+      },
+    });
+
+    renderWithQueryClient(<SyncView />);
+
+    const card = await screen.findByTestId("sync-warnings-card");
+    expect(
+      within(card).getByText("Course tab fallbacks & notes (2)"),
+    ).toBeInTheDocument();
+    expect(
+      within(card).queryByTestId("sync-actionable-warnings"),
+    ).not.toBeInTheDocument();
+
+    const notesList = within(card).getByTestId("sync-informational-notes");
+    expect(
+      within(notesList).getByText(/PHIL 204: Files tab restricted/i),
+    ).toBeInTheDocument();
+    expect(
+      within(notesList).getByText(/Pages index restricted/i),
+    ).toBeInTheDocument();
+
+    await user.click(
+      within(card).getByRole("button", { name: "Dismiss sync warnings" }),
+    );
+    expect(screen.queryByTestId("sync-warnings-card")).not.toBeInTheDocument();
   });
 });

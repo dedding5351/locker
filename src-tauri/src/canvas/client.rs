@@ -16,7 +16,9 @@ use url::Url;
 
 use crate::auth::types::{is_localhost_host, normalize_institution_url, StoredCredential};
 use crate::error::{LockerError, LockerResult};
-use crate::harvester::classifier::{is_ip_allowed, validate_parsed_external_url, HarvesterConfig};
+use crate::harvester::classifier::{
+    is_ip_allowed, validate_parsed_external_url, HarvesterConfig, SsrfRejection,
+};
 use crate::harvester::downloader::{extract_ssrf_dns_rejection, SsrfGuardingDnsResolver};
 
 const USER_AGENT: &str = "Locker/0.1.0 (Local Academic Archive; Read-Only)";
@@ -270,6 +272,8 @@ impl CanvasClient {
         let canvas_http = reqwest::Client::builder()
             .redirect(reqwest::redirect::Policy::none())
             .cookie_store(false)
+            .pool_max_idle_per_host(8)
+            .pool_idle_timeout(Some(Duration::from_secs(30)))
             .user_agent(USER_AGENT)
             .connect_timeout(config.connect_timeout)
             .timeout(config.request_timeout)
@@ -279,9 +283,12 @@ impl CanvasClient {
                     .with_details(err.to_string())
             })?;
 
+        // Canvas redirects each file download to a unique per-file CDN subdomain, so pooling
+        // idle connections yields 0% reuse and can exhaust file descriptors (EMFILE) on macOS.
         let external_download_http = reqwest::Client::builder()
             .redirect(reqwest::redirect::Policy::none())
             .cookie_store(false)
+            .pool_max_idle_per_host(0)
             .dns_resolver(Arc::new(SsrfGuardingDnsResolver::new(
                 config.allow_localhost_http,
             )))
@@ -509,9 +516,11 @@ impl CanvasClient {
                     .await
                     .map_err(|err| {
                         if let Some(rej) = extract_ssrf_dns_rejection(&err) {
-                            return LockerError::network(format!(
-                                "External HEAD request blocked by SSRF guard: {rej}"
-                            ));
+                            return format_external_ssrf_or_dns_error(
+                                "External HEAD request",
+                                "External HEAD",
+                                &rej,
+                            );
                         }
                         LockerError::network("External HEAD request failed")
                             .with_details(err.to_string())
@@ -796,166 +805,214 @@ impl CanvasClient {
     }
 
     async fn send_file_download_get(&self, initial_url: Url) -> LockerResult<CanvasDownloadStream> {
-        let mut current_url = initial_url;
-        let mut allow_canvas_auth = current_url.origin() == self.base_url.origin();
-        let mut redirects = 0usize;
         let mut attempt = 0u32;
+        let max_transport_retries = self.config.max_retries.min(3);
 
         loop {
-            let sending_to_canvas =
-                allow_canvas_auth && current_url.origin() == self.base_url.origin();
+            let mut current_url = initial_url.clone();
+            let mut allow_canvas_auth = current_url.origin() == self.base_url.origin();
+            let mut redirects = 0usize;
 
-            if !sending_to_canvas {
-                self.validate_external_download_url(&current_url)?;
-            }
+            let retry_delay: Option<Duration> = loop {
+                let sending_to_canvas =
+                    allow_canvas_auth && current_url.origin() == self.base_url.origin();
 
-            let response = if sending_to_canvas {
-                let req = self.attach_canvas_auth(self.canvas_http.get(current_url.clone()))?;
-                req.send().await.map_err(|err| {
-                    LockerError::network("Canvas file download request failed")
-                        .with_details(err.to_string())
-                })?
-            } else {
-                // Separate clean client: guaranteed zero Cookie and zero Authorization headers.
-                let resp = self
-                    .external_download_http
-                    .get(current_url.clone())
-                    .send()
-                    .await
-                    .map_err(|err| {
-                        if let Some(rej) = extract_ssrf_dns_rejection(&err) {
-                            return LockerError::network(format!(
-                                "External download blocked by SSRF guard: {rej}"
-                            ));
+                if !sending_to_canvas {
+                    self.validate_external_download_url(&current_url)?;
+                }
+
+                let response = if sending_to_canvas {
+                    let req = self.attach_canvas_auth(self.canvas_http.get(current_url.clone()))?;
+                    match req.send().await {
+                        Ok(resp) => resp,
+                        Err(err) => {
+                            if is_retryable_transport_error(&err) && attempt < max_transport_retries
+                            {
+                                break Some(self.backoff_delay(attempt));
+                            }
+                            return Err(LockerError::network(
+                                "Canvas file download request failed",
+                            )
+                            .with_details(err.to_string()));
                         }
-                        LockerError::network("External storage download request failed")
-                            .with_details(err.to_string())
-                    })?;
-                if let Some(peer) = resp.remote_addr() {
-                    if !is_ip_allowed(peer.ip(), self.config.allow_localhost_http) {
-                        return Err(LockerError::network(format!(
-                            "External download connected to blocked IP {}",
-                            peer.ip()
-                        )));
+                    }
+                } else {
+                    // Separate clean client: guaranteed zero Cookie and zero Authorization headers.
+                    let resp = match self
+                        .external_download_http
+                        .get(current_url.clone())
+                        .send()
+                        .await
+                    {
+                        Ok(resp) => resp,
+                        Err(err) => {
+                            if let Some(rej) = extract_ssrf_dns_rejection(&err) {
+                                // Only transient DNS resolution failures may be retried; actual
+                                // SSRF policy blocks (BlockedIp/BlockedHost/etc.) fail immediately.
+                                if matches!(rej, SsrfRejection::DnsResolutionFailed { .. })
+                                    && attempt < max_transport_retries
+                                {
+                                    break Some(self.backoff_delay(attempt));
+                                }
+                                return Err(format_external_ssrf_or_dns_error(
+                                    "External download",
+                                    "External download",
+                                    &rej,
+                                ));
+                            }
+                            if is_retryable_transport_error(&err) && attempt < max_transport_retries
+                            {
+                                break Some(self.backoff_delay(attempt));
+                            }
+                            return Err(LockerError::network(
+                                "External storage download request failed",
+                            )
+                            .with_details(err.to_string()));
+                        }
+                    };
+                    if let Some(peer) = resp.remote_addr() {
+                        if !is_ip_allowed(peer.ip(), self.config.allow_localhost_http) {
+                            return Err(LockerError::network(format!(
+                                "External download connected to blocked IP {}",
+                                peer.ip()
+                            )));
+                        }
+                    }
+                    resp
+                };
+
+                let status = response.status();
+                let headers = response.headers().clone();
+
+                if sending_to_canvas {
+                    if let Some(jitter) = self.record_rate_limit_and_delay(&headers) {
+                        tokio::time::sleep(jitter).await;
                     }
                 }
-                resp
-            };
 
-            let status = response.status();
-            let headers = response.headers().clone();
-
-            if sending_to_canvas {
-                if let Some(jitter) = self.record_rate_limit_and_delay(&headers) {
-                    tokio::time::sleep(jitter).await;
+                if status == StatusCode::UNAUTHORIZED && sending_to_canvas {
+                    let body = response.text().await.unwrap_or_default();
+                    if is_canvas_permission_denied_401_body(&body) {
+                        return Err(LockerError::canvas_forbidden(format!(
+                            "Canvas denied access to download {} (HTTP 401 Unauthorized for resource)",
+                            current_url.path()
+                        ))
+                        .with_details(truncate_snippet(&body, 200)));
+                    }
+                    return Err(LockerError::auth_required(
+                        "Canvas session expired while downloading file",
+                    )
+                    .with_details("HTTP 401 Unauthorized"));
                 }
-            }
 
-            if status == StatusCode::UNAUTHORIZED && sending_to_canvas {
-                let body = response.text().await.unwrap_or_default();
-                if is_canvas_permission_denied_401_body(&body) {
+                if status.is_redirection() {
+                    let location = header_str(&headers, LOCATION).ok_or_else(|| {
+                        LockerError::network(
+                            "File download returned redirect without Location header",
+                        )
+                    })?;
+                    let next_url = current_url.join(location).map_err(|err| {
+                        LockerError::network("File download returned invalid redirect Location")
+                            .with_details(err.to_string())
+                    })?;
+
+                    if is_login_or_sso_url(&next_url) {
+                        return Err(LockerError::auth_required(
+                            "Canvas file download redirected to login/SSO",
+                        )
+                        .with_details(format!(
+                            "HTTP {} redirect to {}{}",
+                            status.as_u16(),
+                            next_url.origin().ascii_serialization(),
+                            next_url.path()
+                        )));
+                    }
+
+                    // Once we cross to an external storage host (e.g. S3/CDN), permanently disable
+                    // Canvas credential attachment for all subsequent hops.
+                    if next_url.origin() != self.base_url.origin() {
+                        allow_canvas_auth = false;
+                    }
+
+                    redirects += 1;
+                    if redirects > self.config.max_redirects {
+                        return Err(LockerError::network(
+                            "Too many redirects while downloading Canvas file",
+                        ));
+                    }
+                    current_url = next_url;
+                    continue;
+                }
+
+                if status == StatusCode::TOO_MANY_REQUESTS {
+                    if attempt < self.config.max_retries {
+                        break Some(self.retry_delay_for_headers(&headers, attempt));
+                    }
+                    return Err(LockerError::network(
+                        "Rate limit exceeded while downloading Canvas file",
+                    )
+                    .with_details("HTTP 429 Too Many Requests"));
+                }
+
+                if status == StatusCode::FORBIDDEN && sending_to_canvas {
+                    let body = response.text().await.unwrap_or_default();
+                    if is_rate_limit_forbidden_body(&body) {
+                        if attempt < self.config.max_retries {
+                            break Some(self.retry_delay_for_headers(&headers, attempt));
+                        }
+                        return Err(LockerError::network(
+                            "Canvas rate limit exceeded (403) while downloading file",
+                        )
+                        .with_details("HTTP 403 Rate Limit Exceeded"));
+                    }
                     return Err(LockerError::canvas_forbidden(format!(
-                        "Canvas denied access to download {} (HTTP 401 Unauthorized for resource)",
+                        "Canvas denied access to download {} (HTTP 403 Forbidden)",
                         current_url.path()
                     ))
                     .with_details(truncate_snippet(&body, 200)));
                 }
-                return Err(LockerError::auth_required(
-                    "Canvas session expired while downloading file",
-                )
-                .with_details("HTTP 401 Unauthorized"));
-            }
 
-            if status.is_redirection() {
-                let location = header_str(&headers, LOCATION).ok_or_else(|| {
-                    LockerError::network("File download returned redirect without Location header")
-                })?;
-                let next_url = current_url.join(location).map_err(|err| {
-                    LockerError::network("File download returned invalid redirect Location")
-                        .with_details(err.to_string())
-                })?;
+                if matches!(
+                    status,
+                    StatusCode::BAD_GATEWAY
+                        | StatusCode::SERVICE_UNAVAILABLE
+                        | StatusCode::GATEWAY_TIMEOUT
+                ) && attempt < self.config.max_retries
+                {
+                    break Some(self.retry_delay_for_headers(&headers, attempt));
+                }
 
-                if is_login_or_sso_url(&next_url) {
-                    return Err(LockerError::auth_required(
-                        "Canvas file download redirected to login/SSO",
-                    )
-                    .with_details(format!(
-                        "HTTP {} redirect to {}{}",
+                if !status.is_success() {
+                    let body = response.text().await.unwrap_or_default();
+                    return Err(LockerError::network(format!(
+                        "File download returned HTTP {} from {}",
                         status.as_u16(),
-                        next_url.origin().ascii_serialization(),
-                        next_url.path()
-                    )));
+                        current_url.origin().ascii_serialization()
+                    ))
+                    .with_details(truncate_snippet(&body, 200)));
                 }
 
-                // Once we cross to an external storage host (e.g. S3/CDN), permanently disable
-                // Canvas credential attachment for all subsequent hops.
-                if next_url.origin() != self.base_url.origin() {
-                    allow_canvas_auth = false;
-                }
+                return Ok(CanvasDownloadStream {
+                    final_url: current_url,
+                    content_type: header_str(&headers, CONTENT_TYPE).map(ToOwned::to_owned),
+                    content_length: header_str(&headers, CONTENT_LENGTH)
+                        .and_then(|s| s.parse::<u64>().ok()),
+                    content_disposition: header_str(&headers, CONTENT_DISPOSITION)
+                        .map(ToOwned::to_owned),
+                    response,
+                });
+            };
 
-                redirects += 1;
-                if redirects > self.config.max_redirects {
-                    return Err(LockerError::network(
-                        "Too many redirects while downloading Canvas file",
-                    ));
-                }
-                current_url = next_url;
-                continue;
+            if let Some(delay) = retry_delay {
+                attempt += 1;
+                tracing::debug!(
+                    attempt,
+                    delay_ms = delay.as_millis() as u64,
+                    path = initial_url.path(),
+                    "Canvas file download encountered transient error; backing off before retry"
+                );
+                tokio::time::sleep(delay).await;
             }
-
-            if status == StatusCode::TOO_MANY_REQUESTS {
-                if attempt < self.config.max_retries {
-                    let delay = self.retry_delay_for_headers(&headers, attempt);
-                    attempt += 1;
-                    tokio::time::sleep(delay).await;
-                    continue;
-                }
-                return Err(LockerError::network(
-                    "Rate limit exceeded while downloading Canvas file",
-                )
-                .with_details("HTTP 429 Too Many Requests"));
-            }
-
-            if status == StatusCode::FORBIDDEN && sending_to_canvas {
-                let body = response.text().await.unwrap_or_default();
-                if is_rate_limit_forbidden_body(&body) {
-                    if attempt < self.config.max_retries {
-                        let delay = self.retry_delay_for_headers(&headers, attempt);
-                        attempt += 1;
-                        tokio::time::sleep(delay).await;
-                        continue;
-                    }
-                    return Err(LockerError::network(
-                        "Canvas rate limit exceeded (403) while downloading file",
-                    )
-                    .with_details("HTTP 403 Rate Limit Exceeded"));
-                }
-                return Err(LockerError::canvas_forbidden(format!(
-                    "Canvas denied access to download {} (HTTP 403 Forbidden)",
-                    current_url.path()
-                ))
-                .with_details(truncate_snippet(&body, 200)));
-            }
-
-            if !status.is_success() {
-                let body = response.text().await.unwrap_or_default();
-                return Err(LockerError::network(format!(
-                    "File download returned HTTP {} from {}",
-                    status.as_u16(),
-                    current_url.origin().ascii_serialization()
-                ))
-                .with_details(truncate_snippet(&body, 200)));
-            }
-
-            return Ok(CanvasDownloadStream {
-                final_url: current_url,
-                content_type: header_str(&headers, CONTENT_TYPE).map(ToOwned::to_owned),
-                content_length: header_str(&headers, CONTENT_LENGTH)
-                    .and_then(|s| s.parse::<u64>().ok()),
-                content_disposition: header_str(&headers, CONTENT_DISPOSITION)
-                    .map(ToOwned::to_owned),
-                response,
-            });
         }
     }
 
@@ -1080,12 +1137,7 @@ impl CanvasClient {
         None
     }
 
-    fn retry_delay_for_headers(&self, headers: &HeaderMap, attempt: u32) -> Duration {
-        if let Some(raw) = header_str(headers, RETRY_AFTER) {
-            if let Some(ms) = parse_retry_after_ms(raw, self.config.max_backoff_ms) {
-                return Duration::from_millis(ms);
-            }
-        }
+    fn backoff_delay(&self, attempt: u32) -> Duration {
         let factor = 1u64.checked_shl(attempt.min(10)).unwrap_or(u64::MAX);
         let backoff_ms = self
             .config
@@ -1093,6 +1145,32 @@ impl CanvasClient {
             .saturating_mul(factor)
             .min(self.config.max_backoff_ms);
         Duration::from_millis(backoff_ms)
+    }
+
+    fn retry_delay_for_headers(&self, headers: &HeaderMap, attempt: u32) -> Duration {
+        if let Some(raw) = header_str(headers, RETRY_AFTER) {
+            if let Some(ms) = parse_retry_after_ms(raw, self.config.max_backoff_ms) {
+                return Duration::from_millis(ms);
+            }
+        }
+        self.backoff_delay(attempt)
+    }
+}
+
+fn is_retryable_transport_error(err: &reqwest::Error) -> bool {
+    !err.is_builder() && (err.is_connect() || err.is_timeout() || err.is_request())
+}
+
+fn format_external_ssrf_or_dns_error(
+    ssrf_prefix: &str,
+    dns_prefix: &str,
+    rej: &SsrfRejection,
+) -> LockerError {
+    match rej {
+        SsrfRejection::DnsResolutionFailed { host, reason } => LockerError::network(format!(
+            "{dns_prefix} DNS resolution failed for `{host}`: {reason}"
+        )),
+        _ => LockerError::network(format!("{ssrf_prefix} blocked by SSRF guard: {rej}")),
     }
 }
 
@@ -1460,5 +1538,281 @@ mod tests {
                 &Url::parse("https://169.254.169.254/latest/meta-data/").unwrap()
             )
             .is_err());
+    }
+
+    #[test]
+    fn formats_dns_resolution_failures_distinctly_from_ssrf_blocks() {
+        let dns_rej = SsrfRejection::DnsResolutionFailed {
+            host: "a1-42.cluster1.canvas-user-content.com".into(),
+            reason: "failed to lookup address information: nodename nor servname provided".into(),
+        };
+
+        let dl_err =
+            format_external_ssrf_or_dns_error("External download", "External download", &dns_rej);
+        let dl_msg = dl_err.to_string();
+        assert!(
+            dl_msg.contains("External download DNS resolution failed"),
+            "unexpected DNS error message: {dl_msg}"
+        );
+        assert!(
+            !dl_msg.contains("blocked by SSRF guard") && !dl_msg.contains("SSRF"),
+            "DNS failure must NOT claim SSRF block: {dl_msg}"
+        );
+
+        let head_err =
+            format_external_ssrf_or_dns_error("External HEAD request", "External HEAD", &dns_rej);
+        let head_msg = head_err.to_string();
+        assert!(
+            head_msg.contains("External HEAD DNS resolution failed"),
+            "unexpected HEAD DNS error message: {head_msg}"
+        );
+        assert!(
+            !head_msg.contains("blocked by SSRF guard") && !head_msg.contains("SSRF"),
+            "HEAD DNS failure must NOT claim SSRF block: {head_msg}"
+        );
+
+        let ip_rej = SsrfRejection::BlockedIp(std::net::IpAddr::V4(std::net::Ipv4Addr::LOCALHOST));
+        let ip_err =
+            format_external_ssrf_or_dns_error("External download", "External download", &ip_rej);
+        assert!(
+            ip_err.to_string().contains("blocked by SSRF guard"),
+            "BlockedIp must report SSRF block: {ip_err}"
+        );
+
+        let host_rej = SsrfRejection::BlockedHost("metadata.google.internal".into());
+        let host_err =
+            format_external_ssrf_or_dns_error("External HEAD request", "External HEAD", &host_rej);
+        assert!(
+            host_err.to_string().contains("blocked by SSRF guard"),
+            "BlockedHost must report SSRF block: {host_err}"
+        );
+    }
+
+    fn test_canvas_client(base_url: String, max_retries: u32) -> CanvasClient {
+        CanvasClient::with_config(
+            StoredCredential::PersonalAccessToken {
+                base_url,
+                token: "test-token".into(),
+            },
+            CanvasClientConfig {
+                allow_localhost_http: true,
+                max_retries,
+                initial_backoff_ms: 5,
+                max_backoff_ms: 20,
+                rate_limit_min_jitter_ms: 0,
+                rate_limit_max_jitter_ms: 0,
+                ..CanvasClientConfig::default()
+            },
+        )
+        .unwrap()
+    }
+
+    #[tokio::test]
+    async fn download_retries_transient_503_across_external_redirect_and_succeeds() {
+        use std::sync::atomic::AtomicUsize;
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        use tokio::net::TcpListener;
+
+        let cdn_listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let cdn_addr = cdn_listener.local_addr().unwrap();
+        let cdn_hits = Arc::new(AtomicUsize::new(0));
+        let cdn_hits_task = cdn_hits.clone();
+
+        let cdn_task = tokio::spawn(async move {
+            for attempt_idx in 0..3 {
+                let (mut stream, _) = cdn_listener.accept().await.unwrap();
+                let mut req_buf = [0u8; 2048];
+                let n = stream.read(&mut req_buf).await.unwrap();
+                let req_text = String::from_utf8_lossy(&req_buf[..n]).to_ascii_lowercase();
+                assert!(
+                    !req_text.contains("authorization:") && !req_text.contains("cookie:"),
+                    "External CDN hop must never receive Canvas credentials"
+                );
+                cdn_hits_task.fetch_add(1, Ordering::SeqCst);
+
+                let resp = match attempt_idx {
+                    0 => "HTTP/1.1 503 Service Unavailable\r\nContent-Length: 11\r\nConnection: close\r\n\r\nunavailable",
+                    1 => "HTTP/1.1 502 Bad Gateway\r\nContent-Length: 11\r\nConnection: close\r\n\r\nbad gateway",
+                    _ => "HTTP/1.1 200 OK\r\nContent-Type: application/pdf\r\nContent-Length: 13\r\nConnection: close\r\n\r\n%PDF-1.7 test",
+                };
+                stream.write_all(resp.as_bytes()).await.unwrap();
+            }
+        });
+
+        let canvas_listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let canvas_addr = canvas_listener.local_addr().unwrap();
+        let canvas_hits = Arc::new(AtomicUsize::new(0));
+        let canvas_hits_task = canvas_hits.clone();
+        let redirect_target = format!("http://{cdn_addr}/file.pdf");
+
+        let canvas_task = tokio::spawn(async move {
+            for _ in 0..3 {
+                let (mut stream, _) = canvas_listener.accept().await.unwrap();
+                let mut req_buf = [0u8; 2048];
+                let _ = stream.read(&mut req_buf).await.unwrap();
+                canvas_hits_task.fetch_add(1, Ordering::SeqCst);
+                let resp = format!(
+                    "HTTP/1.1 302 Found\r\nLocation: {redirect_target}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+                );
+                stream.write_all(resp.as_bytes()).await.unwrap();
+            }
+        });
+
+        let client = test_canvas_client(format!("http://{canvas_addr}"), 3);
+        let downloaded = client
+            .download_canvas_file("/courses/1/files/42/download")
+            .await
+            .expect("download should succeed after transient 503/502 retries");
+
+        assert_eq!(downloaded.bytes, b"%PDF-1.7 test");
+        assert_eq!(cdn_hits.load(Ordering::SeqCst), 3);
+        assert_eq!(canvas_hits.load(Ordering::SeqCst), 3);
+
+        cdn_task.await.unwrap();
+        canvas_task.await.unwrap();
+    }
+
+    #[tokio::test]
+    async fn download_retries_transient_transport_error_and_succeeds() {
+        use std::sync::atomic::AtomicUsize;
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        use tokio::net::TcpListener;
+
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        let hits = Arc::new(AtomicUsize::new(0));
+        let hits_task = hits.clone();
+
+        let server = tokio::spawn(async move {
+            for attempt_idx in 0..3 {
+                let (mut stream, _) = listener.accept().await.unwrap();
+                hits_task.fetch_add(1, Ordering::SeqCst);
+                if attempt_idx < 2 {
+                    // Drop the TCP connection immediately before responding to trigger a transport error.
+                    drop(stream);
+                    continue;
+                }
+                let mut req_buf = [0u8; 2048];
+                let _ = stream.read(&mut req_buf).await.unwrap();
+                let resp =
+                    "HTTP/1.1 200 OK\r\nContent-Length: 11\r\nConnection: close\r\n\r\nhello world";
+                stream.write_all(resp.as_bytes()).await.unwrap();
+            }
+        });
+
+        let client = test_canvas_client(format!("http://{addr}"), 3);
+        let downloaded = client
+            .download_canvas_file("/courses/1/files/77/download")
+            .await
+            .expect("download should recover from transient dropped connections");
+
+        assert_eq!(downloaded.bytes, b"hello world");
+        assert_eq!(hits.load(Ordering::SeqCst), 3);
+        server.await.unwrap();
+    }
+
+    #[tokio::test]
+    async fn download_exhausts_transport_retries_cleanly() {
+        use std::sync::atomic::AtomicUsize;
+        use tokio::net::TcpListener;
+
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        let hits = Arc::new(AtomicUsize::new(0));
+        let hits_task = hits.clone();
+
+        let server = tokio::spawn(async move {
+            for _ in 0..3 {
+                let (stream, _) = listener.accept().await.unwrap();
+                hits_task.fetch_add(1, Ordering::SeqCst);
+                drop(stream);
+            }
+        });
+
+        let client = test_canvas_client(format!("http://{addr}"), 2);
+        let err = client
+            .download_canvas_file("/courses/1/files/78/download")
+            .await
+            .expect_err("persistent transport failures should fail after exhausting retries");
+
+        assert!(matches!(err, LockerError::Network { .. }));
+        assert_eq!(hits.load(Ordering::SeqCst), 3); // 1 initial attempt + 2 retries
+        server.await.unwrap();
+    }
+
+    #[tokio::test]
+    async fn download_fails_immediately_without_retry_on_ssrf_block_and_non_retryable_statuses() {
+        use std::sync::atomic::AtomicUsize;
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        use tokio::net::TcpListener;
+
+        // 1. SSRF policy block via redirect to link-local metadata IP must not retry.
+        let ssrf_listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let ssrf_addr = ssrf_listener.local_addr().unwrap();
+        let ssrf_hits = Arc::new(AtomicUsize::new(0));
+        let ssrf_hits_task = ssrf_hits.clone();
+
+        let ssrf_server = tokio::spawn(async move {
+            while let Ok((mut stream, _)) = ssrf_listener.accept().await {
+                let mut req_buf = [0u8; 2048];
+                let _ = stream.read(&mut req_buf).await;
+                ssrf_hits_task.fetch_add(1, Ordering::SeqCst);
+                let resp = "HTTP/1.1 302 Found\r\nLocation: https://169.254.169.254/latest/meta-data/\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
+                let _ = stream.write_all(resp.as_bytes()).await;
+            }
+        });
+
+        let ssrf_client = test_canvas_client(format!("http://{ssrf_addr}"), 3);
+        let ssrf_err = ssrf_client
+            .download_canvas_file("/courses/1/files/99/download")
+            .await
+            .expect_err("SSRF redirect must fail");
+        assert!(
+            ssrf_err.to_string().contains("blocked by SSRF guard"),
+            "Expected SSRF block error, got: {ssrf_err}"
+        );
+        assert_eq!(
+            ssrf_hits.load(Ordering::SeqCst),
+            1,
+            "SSRF policy block must NOT retry"
+        );
+        ssrf_server.abort();
+
+        // 2. Non-retryable HTTP 404 and non-rate-limit 403 must fail immediately without retry.
+        let status_listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let status_addr = status_listener.local_addr().unwrap();
+        let status_hits = Arc::new(AtomicUsize::new(0));
+        let status_hits_task = status_hits.clone();
+
+        let status_server = tokio::spawn(async move {
+            while let Ok((mut stream, _)) = status_listener.accept().await {
+                let mut req_buf = [0u8; 2048];
+                let n = stream.read(&mut req_buf).await.unwrap_or(0);
+                let req = String::from_utf8_lossy(&req_buf[..n]);
+                status_hits_task.fetch_add(1, Ordering::SeqCst);
+                let resp = if req.contains("/404") {
+                    "HTTP/1.1 404 Not Found\r\nContent-Length: 9\r\nConnection: close\r\n\r\nnot found"
+                } else {
+                    "HTTP/1.1 403 Forbidden\r\nContent-Length: 9\r\nConnection: close\r\n\r\nforbidden"
+                };
+                let _ = stream.write_all(resp.as_bytes()).await;
+            }
+        });
+
+        let status_client = test_canvas_client(format!("http://{status_addr}"), 3);
+        let err_404 = status_client
+            .download_canvas_file("/404")
+            .await
+            .expect_err("404 must fail");
+        assert!(err_404.to_string().contains("HTTP 404"));
+        assert_eq!(status_hits.load(Ordering::SeqCst), 1);
+
+        let err_403 = status_client
+            .download_canvas_file("/403")
+            .await
+            .expect_err("403 forbidden must fail");
+        assert!(matches!(err_403, LockerError::CanvasForbidden { .. }));
+        assert_eq!(status_hits.load(Ordering::SeqCst), 2);
+        status_server.abort();
     }
 }

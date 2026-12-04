@@ -619,6 +619,7 @@ export interface LibraryItem {
   category: LibraryItemCategory;
   sizeBytes: number | null;
   status: string;
+  errorMessage?: string | null;
   domain: string | null;
   originalUrl: string | null;
   localPath: string | null;
@@ -738,6 +739,7 @@ export interface SubmissionCommentAttachmentDto {
   localPath?: string | null;
   assetUrl?: string | null;
   downloadStatus: string;
+  errorMessage?: string | null;
 }
 
 export interface SubmissionCommentDto {
@@ -1021,6 +1023,7 @@ export interface ExternalSubmissionFileDto {
   localPath?: string | null;
   assetUrl?: string | null;
   downloadStatus: string;
+  errorMessage?: string | null;
 }
 
 export interface ExternalSubmissionDto {

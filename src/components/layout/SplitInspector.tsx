@@ -155,6 +155,9 @@ function LinkedResourceInspectorContent({
         localPath={res.localPath}
         sizeBytes={res.sizeBytes}
         extractedTextPreview={detail.bodyMarkdown}
+        downloadStatus={res.status}
+        errorMessage={res.errorMessage}
+        courseId={courseId}
       />
     );
   }
@@ -225,6 +228,9 @@ function renderInspectorBody(target: InspectorTarget) {
             assetUrl={att.assetUrl}
             localPath={att.localPath}
             sizeBytes={att.sizeBytes}
+            downloadStatus={att.downloadStatus}
+            errorMessage={att.errorMessage}
+            courseId={target.courseId}
           />
         );
       }
@@ -265,6 +271,9 @@ function renderInspectorBody(target: InspectorTarget) {
             assetUrl={item.assetUrl}
             localPath={item.localPath}
             sizeBytes={item.sizeBytes}
+            downloadStatus={item.status}
+            errorMessage={item.errorMessage}
+            courseId={item.courseId}
           />
         );
       }

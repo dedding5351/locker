@@ -6,6 +6,7 @@ import {
   FileText,
   FolderOpen,
   Maximize2,
+  RefreshCw,
   ZoomIn,
   ZoomOut,
 } from "lucide-react";
@@ -14,10 +15,11 @@ import type {
   PDFDocumentProxy,
   RenderTask,
 } from "pdfjs-dist";
-import { ipc, normalizeIpcError } from "../../lib/ipc";
+import { ipc, isTauriRuntime, normalizeIpcError } from "../../lib/ipc";
 import { formatBytes } from "../../lib/aurora";
 import { truncateMiddlePath } from "../../lib/format";
 import { fileManagerName, revealInFileManagerLabel } from "../../lib/platform";
+import { useSyncStore } from "../../stores/sync-store";
 import { useUiStore } from "../../stores/ui-store";
 import { Badge, Button, Card, Separator } from "../ui";
 
@@ -27,6 +29,9 @@ export interface PdfReaderProps {
   localPath?: string | null;
   sizeBytes?: number | null;
   extractedTextPreview?: string | null;
+  downloadStatus?: string | null;
+  errorMessage?: string | null;
+  courseId?: number | null;
 }
 
 type ZoomMode = "fit" | "custom";
@@ -129,6 +134,9 @@ export function PdfReader({
   localPath,
   sizeBytes,
   extractedTextPreview,
+  downloadStatus,
+  errorMessage,
+  courseId,
 }: PdfReaderProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const textLayerRef = useRef<HTMLDivElement | null>(null);
@@ -147,7 +155,11 @@ export function PdfReader({
   const [pageReady, setPageReady] = useState<boolean>(false);
   const [renderError, setRenderError] = useState<string | null>(null);
   const [fitWidth, setFitWidth] = useState<number>(0);
+  const [resyncing, setResyncing] = useState<boolean>(false);
   const showToast = useUiStore((s) => s.showToast);
+  const setSyncDrawerOpen = useUiStore((s) => s.setSyncDrawerOpen);
+  const refreshSyncStatus = useSyncStore((s) => s.refreshStatus);
+  const refreshAutoStatus = useSyncStore((s) => s.refreshAutoStatus);
 
   useEffect(() => {
     ensurePdfTextLayerStyles();
@@ -436,6 +448,41 @@ export function PdfReader({
     }
   }
 
+  async function handleResyncCourse() {
+    if (courseId == null || resyncing) return;
+    setResyncing(true);
+    try {
+      await ipc.syncStart([courseId]);
+      await Promise.all([refreshSyncStatus(), refreshAutoStatus()]);
+      setSyncDrawerOpen(true);
+      showToast(
+        "Course sync started to retry downloading missing files.",
+        "info",
+      );
+    } catch (err) {
+      showToast(normalizeIpcError(err).message, "error");
+    } finally {
+      setResyncing(false);
+    }
+  }
+
+  const normalizedDownloadStatus = downloadStatus?.trim().toLowerCase() ?? null;
+  const trimmedDownloadError = errorMessage?.trim() || null;
+  const isDownloadFailed =
+    !assetUrl &&
+    (normalizedDownloadStatus === "failed" || Boolean(trimmedDownloadError));
+  const isDownloadPending =
+    !assetUrl &&
+    !isDownloadFailed &&
+    (normalizedDownloadStatus === "pending" ||
+      normalizedDownloadStatus === "skipped");
+  const isDesktopMissingLocalCopy =
+    !assetUrl && !isDownloadFailed && !isDownloadPending && isTauriRuntime();
+  const showSyncRecoveryActions =
+    !assetUrl &&
+    (isDownloadFailed || isDownloadPending || isDesktopMissingLocalCopy);
+  const visibleError = renderError ?? (!assetUrl ? trimmedDownloadError : null);
+
   return (
     <div
       className="flex flex-col h-full bg-background"
@@ -571,8 +618,18 @@ export function PdfReader({
                 <FileText className="size-4" />
               </div>
               <div className="min-w-0 flex-1">
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <Badge variant="destructive">PDF Document</Badge>
+                  {isDownloadFailed && (
+                    <Badge variant="warning">Download failed</Badge>
+                  )}
+                  {isDownloadPending && (
+                    <Badge variant="secondary">
+                      {normalizedDownloadStatus === "skipped"
+                        ? "Skipped"
+                        : "Not downloaded"}
+                    </Badge>
+                  )}
                   {sizeBytes != null && (
                     <span className="text-xs text-muted-foreground tabular-nums">
                       {formatBytes(sizeBytes)}
@@ -593,9 +650,12 @@ export function PdfReader({
               </div>
             </div>
 
-            {renderError && (
-              <p className="text-xs text-[var(--status-warning)] bg-[var(--status-warning-bg)] border border-[var(--status-warning-border)] px-3 py-2 rounded-md">
-                {renderError}
+            {visibleError && (
+              <p
+                data-testid="pdf-error-message"
+                className="text-xs text-[var(--status-warning)] bg-[var(--status-warning-bg)] border border-[var(--status-warning-border)] px-3 py-2 rounded-md break-words"
+              >
+                {visibleError}
               </p>
             )}
 
@@ -612,11 +672,50 @@ export function PdfReader({
 
             {!assetUrl && (
               <p className="text-xs text-muted-foreground leading-relaxed">
-                Inline PDF.js canvas rendering activates automatically when
-                backed by a local{" "}
-                <code className="font-mono text-xs">locker-asset://</code> PDF
-                stream in the Tauri desktop app.
+                {isDownloadFailed ? (
+                  "This PDF failed to download during sync, so no local copy is stored in your vault yet. Re-sync the course to retry downloading it."
+                ) : isDownloadPending ? (
+                  "This PDF hasn't been downloaded to your local vault yet. Sync the course to archive a local copy for inline preview."
+                ) : isDesktopMissingLocalCopy ? (
+                  "No local copy of this PDF is stored in your vault yet. Re-sync the course to download it for inline preview."
+                ) : (
+                  <>
+                    Inline PDF.js canvas rendering activates automatically when
+                    backed by a local{" "}
+                    <code className="font-mono text-xs">locker-asset://</code>{" "}
+                    PDF stream in the Tauri desktop app.
+                  </>
+                )}
               </p>
+            )}
+
+            {showSyncRecoveryActions && (
+              <div className="flex flex-wrap items-center gap-2 pt-1">
+                {courseId != null && (
+                  <Button
+                    size="sm"
+                    variant="default"
+                    disabled={resyncing}
+                    onClick={() => void handleResyncCourse()}
+                  >
+                    <RefreshCw
+                      className={`size-3.5 ${resyncing ? "animate-spin" : ""}`}
+                    />
+                    {resyncing
+                      ? "Starting Sync…"
+                      : isDownloadFailed
+                        ? "Retry Course Sync"
+                        : "Sync Course"}
+                  </Button>
+                )}
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => setSyncDrawerOpen(true)}
+                >
+                  Open Sync Center
+                </Button>
+              </div>
             )}
 
             {localPath && (

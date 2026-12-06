@@ -46,3 +46,4 @@ credentials*.enc
 *master.key
 *.pem
 *.key
+.tauri/

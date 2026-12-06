@@ -16,6 +16,7 @@ const CORE_TOP_LEVEL_FILES = [
   "index.html",
   "styles.css",
   "app.js",
+  "install.sh",
 ];
 
 const OPTIONAL_TOP_LEVEL_EXTENSIONS = new Set([
@@ -69,7 +70,7 @@ export function buildSite({ allowMissingUi = false, quiet = false } = {}) {
     }
   };
 
-  // 1. Copy explicit core top-level files (index.html, styles.css, app.js)
+  // 1. Copy explicit core top-level files (index.html, styles.css, app.js, install.sh)
   for (const name of CORE_TOP_LEVEL_FILES) {
     const srcPath = path.join(SITE_DIR, name);
     if (fs.existsSync(srcPath) && fs.statSync(srcPath).isFile()) {
@@ -123,6 +124,7 @@ export function buildSite({ allowMissingUi = false, quiet = false } = {}) {
 
   // 6. Verify staged dist integrity
   const requiredDistPaths = [
+    "install.sh",
     path.join("assets", "logo.svg"),
     path.join("shared", "gathering-animatic.js"),
     path.join("shared", "particles.js"),

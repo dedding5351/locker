@@ -8,7 +8,7 @@ const RELEASE_CACHE_KEY = "locker-site:release-v1";
 const RELEASE_CACHE_TTL_MS = 10 * 60 * 1000;
 const THEME_STORAGE_KEY = "locker-site:theme";
 const ACCENT_STORAGE_KEY = "locker-site:accent";
-const DEFAULT_PAGES_ROOT_URL = "https://dedding5351.github.io/locker/";
+const DEFAULT_PAGES_ROOT_URL = "https://locker-study.vercel.app/";
 const LOOP_DURATION_MS = 9200;
 
 export const BRAND_PALETTES = {
@@ -55,30 +55,30 @@ export const BRAND_PALETTES = {
 };
 
 export const FALLBACK_RELEASE = {
-  tag: "v0.1.3",
-  version: "0.1.3",
-  htmlUrl: `https://github.com/${REPO_SLUG}/releases/tag/v0.1.3`,
+  tag: "v0.1.4",
+  version: "0.1.4",
+  htmlUrl: `https://github.com/${REPO_SLUG}/releases/tag/v0.1.4`,
   assets: {
     macArm: {
-      url: `https://github.com/${REPO_SLUG}/releases/download/v0.1.3/Locker_0.1.3_aarch64.dmg`,
+      url: `https://github.com/${REPO_SLUG}/releases/download/v0.1.4/Locker_0.1.4_aarch64.dmg`,
     },
     macIntel: {
-      url: `https://github.com/${REPO_SLUG}/releases/download/v0.1.3/Locker_0.1.3_x64.dmg`,
+      url: `https://github.com/${REPO_SLUG}/releases/download/v0.1.4/Locker_0.1.4_x64.dmg`,
     },
     winExe: {
-      url: `https://github.com/${REPO_SLUG}/releases/download/v0.1.3/Locker_0.1.3_x64-setup.exe`,
+      url: `https://github.com/${REPO_SLUG}/releases/download/v0.1.4/Locker_0.1.4_x64-setup.exe`,
     },
     winMsi: {
-      url: `https://github.com/${REPO_SLUG}/releases/download/v0.1.3/Locker_0.1.3_x64_en-US.msi`,
+      url: `https://github.com/${REPO_SLUG}/releases/download/v0.1.4/Locker_0.1.4_x64_en-US.msi`,
     },
     linuxAppImage: {
-      url: `https://github.com/${REPO_SLUG}/releases/download/v0.1.3/Locker_0.1.3_amd64.AppImage`,
+      url: `https://github.com/${REPO_SLUG}/releases/download/v0.1.4/Locker_0.1.4_amd64.AppImage`,
     },
     linuxDeb: {
-      url: `https://github.com/${REPO_SLUG}/releases/download/v0.1.3/Locker_0.1.3_amd64.deb`,
+      url: `https://github.com/${REPO_SLUG}/releases/download/v0.1.4/Locker_0.1.4_amd64.deb`,
     },
     linuxRpm: {
-      url: `https://github.com/${REPO_SLUG}/releases/download/v0.1.3/Locker-0.1.3-1.x86_64.rpm`,
+      url: `https://github.com/${REPO_SLUG}/releases/download/v0.1.4/Locker-0.1.4-1.x86_64.rpm`,
     },
   },
 };
@@ -282,8 +282,36 @@ export function detectClientPlatform(
   nav = typeof navigator !== "undefined" ? navigator : null,
   win = typeof window !== "undefined" ? window : null,
 ) {
+  let overrideOs = "";
+  let overrideArch = "";
+  let overrideMobile = null;
+  if (win && win.location && win.location.search) {
+    try {
+      const params = new URLSearchParams(win.location.search);
+      const qOs = String(params.get("os") || "").toLowerCase();
+      if (qOs === "mac" || qOs === "windows" || qOs === "linux") {
+        overrideOs = qOs;
+      }
+      const qArch = String(params.get("arch") || "").toLowerCase();
+      if (qArch === "arm64" || qArch === "x64") {
+        overrideArch = qArch;
+      }
+      const qMobile = params.get("mobile");
+      if (qMobile === "1" || qMobile === "true") overrideMobile = true;
+      else if (qMobile === "0" || qMobile === "false") overrideMobile = false;
+    } catch {
+      // Ignore malformed search params.
+    }
+  }
+
   if (!nav) {
-    return { os: "mac", arch: "arm64", isMobile: false, linuxDistro: "generic" };
+    return {
+      os: overrideOs || "mac",
+      arch: overrideArch || "arm64",
+      isMobile: overrideMobile === null ? false : overrideMobile,
+      linuxDistro: "generic",
+      hasExplicitOverride: Boolean(overrideOs || overrideArch || overrideMobile !== null),
+    };
   }
   const ua = String(nav.userAgent || "");
   const platformStr = String(
@@ -303,29 +331,54 @@ export function detectClientPlatform(
     /Android|iPhone|iPad|iPod|Windows Phone|IEMobile|Mobile/i.test(ua);
   const isDesktopTouch =
     /Win|Linux|X11/i.test(platformStr || ua) && !/Android/i.test(ua);
-  const isMobile =
+  const detectedMobile =
     isIpadDesktopMode || isMobileUa || (!isDesktopTouch && coarseSmallScreen);
+  const isMobile = overrideMobile === null ? detectedMobile : overrideMobile;
+  const hasExplicitOverride = Boolean(
+    overrideOs || overrideArch || overrideMobile !== null,
+  );
 
-  if (/Win/i.test(platformStr) || /Windows/i.test(ua)) {
-    return { os: "windows", arch: "x64", isMobile, linuxDistro: "generic" };
+  if (overrideOs === "windows" || (!overrideOs && (/Win/i.test(platformStr) || /Windows/i.test(ua)))) {
+    return {
+      os: "windows",
+      arch: overrideArch || "x64",
+      isMobile,
+      linuxDistro: "generic",
+      hasExplicitOverride,
+    };
   }
   if (
-    (/Linux|X11/i.test(platformStr) || /Linux|X11/i.test(ua)) &&
-    !/Android/i.test(ua)
+    overrideOs === "linux" ||
+    (!overrideOs &&
+      (/Linux|X11/i.test(platformStr) || /Linux|X11/i.test(ua)) &&
+      !/Android/i.test(ua))
   ) {
     let linuxDistro = "generic";
     if (/Ubuntu|Debian|Pop!_OS|Linux Mint/i.test(ua)) linuxDistro = "debian";
     else if (/Fedora|Red Hat|RHEL|Rocky|AlmaLinux|openSUSE/i.test(ua)) {
       linuxDistro = "rpm";
     }
-    return { os: "linux", arch: "x64", isMobile, linuxDistro };
+    return {
+      os: "linux",
+      arch: overrideArch || "x64",
+      isMobile,
+      linuxDistro,
+      hasExplicitOverride,
+    };
   }
-  const arch = isMobile ? "arm64" : detectMacArchFromWebGL();
-  return { os: "mac", arch, isMobile, linuxDistro: "generic" };
+  const arch = overrideArch || (isMobile ? "arm64" : detectMacArchFromWebGL());
+  return {
+    os: "mac",
+    arch,
+    isMobile,
+    linuxDistro: "generic",
+    hasExplicitOverride,
+  };
 }
 
 async function refinePlatformWithHighEntropy(base) {
   if (
+    base.hasExplicitOverride ||
     base.isMobile ||
     typeof navigator === "undefined" ||
     !navigator.userAgentData ||
@@ -1449,16 +1502,281 @@ function initParticleCanvases() {
   };
 }
 
+function setMacInstallCardView(card, view, { focusPanel = false } = {}) {
+  if (!card) return;
+  const nextView = view === "dmg" ? "dmg" : "terminal";
+  card.dataset.macView = nextView;
+  const terminalPanel = card.querySelector("[data-mac-panel='terminal']");
+  const dmgPanel = card.querySelector("[data-mac-panel='dmg']");
+  if (terminalPanel) terminalPanel.hidden = nextView !== "terminal";
+  if (dmgPanel) dmgPanel.hidden = nextView !== "dmg";
+
+  if (focusPanel) {
+    const activePanel = nextView === "dmg" ? dmgPanel : terminalPanel;
+    if (activePanel && typeof activePanel.focus === "function") {
+      activePanel.focus({ preventScroll: true });
+    }
+  }
+}
+
+function resetMacInstallCardCopyState(card) {
+  if (!card) return;
+  const copyBtn = card.querySelector("[data-copy-install-cmd]");
+  const copyLabel = card.querySelector("[data-copy-label]");
+  const copyHint = card.querySelector("[data-copy-hint]");
+  if (copyBtn) {
+    if (copyBtn._copyTimer) {
+      window.clearTimeout(copyBtn._copyTimer);
+      copyBtn._copyTimer = 0;
+    }
+    if (copyBtn._hintTimer) {
+      window.clearTimeout(copyBtn._hintTimer);
+      copyBtn._hintTimer = 0;
+    }
+    copyBtn.classList.remove("is-copied");
+  }
+  if (copyLabel) copyLabel.textContent = "Copy command";
+  if (copyHint) copyHint.hidden = true;
+}
+
+function selectElementText(el) {
+  if (!el || typeof window === "undefined" || typeof document === "undefined") {
+    return;
+  }
+  try {
+    const range = document.createRange();
+    range.selectNodeContents(el);
+    const sel = window.getSelection();
+    if (sel) {
+      sel.removeAllRanges();
+      sel.addRange(range);
+    }
+  } catch {
+    // Ignore selection errors.
+  }
+}
+
+function mountMacInstallCards(scheduleRefresh) {
+  const template = document.getElementById("mac-install-template");
+  if (!template || !("content" in template)) return [];
+
+  const cards = [];
+  document.querySelectorAll("[data-mac-install-mount]").forEach((mount) => {
+    mount.textContent = "";
+    const fragment = template.content.cloneNode(true);
+    mount.appendChild(fragment);
+    const card = mount.querySelector("[data-mac-install-card]");
+    if (!card) return;
+    cards.push(card);
+
+    card.querySelectorAll("[data-mac-switch]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const targetView = btn.getAttribute("data-mac-switch");
+        setMacInstallCardView(card, targetView, { focusPanel: true });
+        if (scheduleRefresh) scheduleRefresh();
+      });
+    });
+
+    const copyBtn = card.querySelector("[data-copy-install-cmd]");
+    const copyLabel = card.querySelector("[data-copy-label]");
+    const copyHint = card.querySelector("[data-copy-hint]");
+    const cmdCode = card.querySelector("[data-install-command]");
+
+    if (copyBtn && cmdCode) {
+      copyBtn.addEventListener("click", async () => {
+        const command = String(cmdCode.textContent || "").trim();
+        const ok = await copyTextToClipboard(command);
+        if (copyBtn._copyTimer) window.clearTimeout(copyBtn._copyTimer);
+        if (copyBtn._hintTimer) window.clearTimeout(copyBtn._hintTimer);
+
+        if (ok) {
+          copyBtn.classList.add("is-copied");
+          if (copyLabel) copyLabel.textContent = "Copied";
+          if (copyHint) {
+            copyHint.innerHTML =
+              'Now press <kbd class="keycap">&#8984;V</kbd> in Terminal, then press <kbd class="keycap">Return</kbd>';
+            copyHint.hidden = false;
+          }
+          copyBtn._copyTimer = window.setTimeout(() => {
+            copyBtn.classList.remove("is-copied");
+            if (copyLabel) copyLabel.textContent = "Copy command";
+            copyBtn._copyTimer = 0;
+          }, 5500);
+          copyBtn._hintTimer = window.setTimeout(() => {
+            if (copyHint) copyHint.hidden = true;
+            copyBtn._hintTimer = 0;
+          }, 12000);
+        } else {
+          selectElementText(cmdCode);
+          if (copyHint) {
+            copyHint.innerHTML =
+              'Command selected &mdash; press <kbd class="keycap">&#8984;C</kbd>, then <kbd class="keycap">&#8984;V</kbd> in Terminal';
+            copyHint.hidden = false;
+          }
+        }
+        if (scheduleRefresh) scheduleRefresh();
+      });
+    }
+  });
+
+  return cards;
+}
+
+function syncMacInstallCards(release, platform, siteRoot) {
+  const installScriptUrl = `${siteRoot}install.sh`;
+  const installCommand = `curl -fsSL ${installScriptUrl} | sh`;
+  const isIntel = platform.arch === "x64";
+  const primaryDmgUrl = isIntel
+    ? release.assets.macIntel.url
+    : release.assets.macArm.url;
+  const altDmgUrl = isIntel
+    ? release.assets.macArm.url
+    : release.assets.macIntel.url;
+  const altPrefix = isIntel ? "Using Apple Silicon?" : "Using an Intel Mac?";
+  const altLabel = isIntel
+    ? "Download Apple Silicon .dmg"
+    : "Download Intel .dmg";
+
+  document.querySelectorAll("[data-install-command]").forEach((el) => {
+    el.textContent = installCommand;
+  });
+  document.querySelectorAll("[data-install-script-link]").forEach((el) => {
+    el.setAttribute("href", installScriptUrl);
+  });
+  document.querySelectorAll("[data-mac-dmg-primary]").forEach((el) => {
+    el.setAttribute("href", primaryDmgUrl);
+  });
+  document.querySelectorAll("[data-mac-dmg-alt-prefix]").forEach((el) => {
+    el.textContent = altPrefix;
+  });
+  document.querySelectorAll("[data-mac-dmg-alt]").forEach((el) => {
+    el.setAttribute("href", altDmgUrl);
+    el.textContent = altLabel;
+  });
+}
+
+function createMacInstallModal() {
+  const backdrop = document.querySelector("[data-mac-modal]");
+  const dialog = document.querySelector("[data-mac-modal-dialog]");
+  const closeBtn = document.querySelector("[data-mac-modal-close]");
+  if (!backdrop || !dialog) {
+    return { open: () => {}, close: () => {} };
+  }
+
+  let isOpen = false;
+  let returnFocusEl = null;
+  let savedBodyPaddingRight = "";
+
+  const FOCUSABLE_SELECTOR =
+    'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+  const getFocusable = () =>
+    Array.from(dialog.querySelectorAll(FOCUSABLE_SELECTOR)).filter(
+      (el) => !el.closest("[hidden]") && el.offsetParent !== null,
+    );
+
+  const onKeyDown = (event) => {
+    if (!isOpen) return;
+    if (event.key === "Escape") {
+      event.preventDefault();
+      close();
+      return;
+    }
+    if (event.key === "Tab") {
+      const focusables = getFocusable();
+      if (focusables.length === 0) {
+        event.preventDefault();
+        dialog.focus({ preventScroll: true });
+        return;
+      }
+      const first = focusables[0];
+      const last = focusables[focusables.length - 1];
+      const active = document.activeElement;
+      if (event.shiftKey) {
+        if (active === first || !dialog.contains(active) || active === dialog) {
+          event.preventDefault();
+          last.focus();
+        }
+      } else if (active === last || !dialog.contains(active)) {
+        event.preventDefault();
+        first.focus();
+      }
+    }
+  };
+
+  const open = (triggerEl) => {
+    if (isOpen) return;
+    returnFocusEl =
+      triggerEl && typeof triggerEl.focus === "function"
+        ? triggerEl
+        : document.activeElement;
+
+    const modalCard = dialog.querySelector("[data-mac-install-card]");
+    if (modalCard) {
+      setMacInstallCardView(modalCard, "terminal", { focusPanel: false });
+      resetMacInstallCardCopyState(modalCard);
+    }
+
+    const scrollbarW =
+      window.innerWidth - document.documentElement.clientWidth;
+    savedBodyPaddingRight = document.body.style.paddingRight;
+    if (scrollbarW > 0) {
+      document.body.style.paddingRight = `${scrollbarW}px`;
+    }
+    document.documentElement.classList.add("modal-open");
+    document.body.classList.add("modal-open");
+    backdrop.hidden = false;
+    isOpen = true;
+
+    document.addEventListener("keydown", onKeyDown);
+    window.requestAnimationFrame(() => {
+      if (isOpen) dialog.focus({ preventScroll: true });
+    });
+  };
+
+  const close = () => {
+    if (!isOpen) return;
+    isOpen = false;
+    backdrop.hidden = true;
+    document.documentElement.classList.remove("modal-open");
+    document.body.classList.remove("modal-open");
+    document.body.style.paddingRight = savedBodyPaddingRight;
+    document.removeEventListener("keydown", onKeyDown);
+
+    const modalCard = dialog.querySelector("[data-mac-install-card]");
+    if (modalCard) resetMacInstallCardCopyState(modalCard);
+
+    if (returnFocusEl && typeof returnFocusEl.focus === "function") {
+      returnFocusEl.focus({ preventScroll: true });
+    }
+    returnFocusEl = null;
+  };
+
+  backdrop.addEventListener("click", (event) => {
+    if (event.target === backdrop) close();
+  });
+
+  if (closeBtn) {
+    closeBtn.addEventListener("click", () => close());
+  }
+
+  return { open, close };
+}
+
 function syncDownloadDom(release, platform, siteRoot) {
-  let primaryLabel = "Download for Mac";
-  let primaryUrl = release.assets.macArm.url;
+  const isMacDesktop = !platform.isMobile && platform.os === "mac";
+  let primaryLabel = "Install for Mac";
+  let primaryUrl = "#download";
+  let actionMode = "mac-modal";
 
   if (platform.isMobile) {
     primaryLabel = "Send link to your laptop";
     primaryUrl = siteRoot;
+    actionMode = "mobile-share";
   } else if (platform.os === "windows") {
     primaryLabel = "Download for Windows";
     primaryUrl = release.assets.winExe.url;
+    actionMode = "direct";
   } else if (platform.os === "linux") {
     primaryLabel = "Download for Linux";
     primaryUrl =
@@ -1467,14 +1785,20 @@ function syncDownloadDom(release, platform, siteRoot) {
         : platform.linuxDistro === "rpm" && release.assets.linuxRpm
           ? release.assets.linuxRpm.url
           : release.assets.linuxAppImage.url;
-  } else if (platform.arch === "x64") {
-    primaryLabel = "Download for Mac";
-    primaryUrl = release.assets.macIntel.url;
+    actionMode = "direct";
   }
 
   document.querySelectorAll("[data-primary-download]").forEach((anchor) => {
     anchor.setAttribute("href", primaryUrl);
+    anchor.dataset.actionMode = actionMode;
     anchor.dataset.isMobileShare = platform.isMobile ? "1" : "0";
+    if (actionMode === "mac-modal") {
+      anchor.setAttribute("aria-haspopup", "dialog");
+      anchor.setAttribute("aria-controls", "mac-install-modal");
+    } else {
+      anchor.removeAttribute("aria-haspopup");
+      anchor.removeAttribute("aria-controls");
+    }
   });
   document.querySelectorAll("[data-primary-download-label]").forEach((span) => {
     span.textContent = primaryLabel;
@@ -1491,16 +1815,28 @@ function syncDownloadDom(release, platform, siteRoot) {
     anchor.setAttribute("href", release.htmlUrl);
   });
 
+  const closingMacInstall = document.querySelector("[data-closing-mac-install]");
+  const closingDirectCta = document.querySelector("[data-closing-direct-cta]");
+  const firstOpenGuide = document.querySelector("[data-first-open-guide]");
+  if (closingMacInstall) closingMacInstall.hidden = !isMacDesktop;
+  if (closingDirectCta) closingDirectCta.hidden = isMacDesktop;
+  if (firstOpenGuide) firstOpenGuide.hidden = isMacDesktop;
+
   const desktopLinks = document.querySelector("[data-desktop-links]");
   const mobileNote = document.querySelector("[data-mobile-download-note]");
   if (desktopLinks) desktopLinks.hidden = platform.isMobile;
   if (mobileNote) mobileNote.hidden = !platform.isMobile;
+
+  syncMacInstallCards(release, platform, siteRoot);
 }
 
-function initDownloadsAndGuide(siteRoot) {
+function initDownloadsAndGuide(siteRoot, scheduleRefresh) {
   let platform = detectClientPlatform();
   let currentRelease = FALLBACK_RELEASE;
   let guideOs = platform.os === "windows" ? "windows" : "mac";
+
+  mountMacInstallCards(scheduleRefresh);
+  const macModal = createMacInstallModal();
 
   const updateGuideUi = (osKey) => {
     guideOs = osKey === "windows" ? "windows" : "mac";
@@ -1509,9 +1845,10 @@ function initDownloadsAndGuide(siteRoot) {
     });
     document.querySelectorAll("[data-guide-panel]").forEach((panel) => {
       const active = panel.getAttribute("data-guide-panel") === guideOs;
+      panel.hidden = !active;
       panel.classList.toggle("is-active", active);
-      panel.setAttribute("aria-hidden", active ? "false" : "true");
     });
+    if (scheduleRefresh) scheduleRefresh();
   };
 
   document.querySelectorAll("input[name='first-open-os']").forEach((input) => {
@@ -1520,10 +1857,16 @@ function initDownloadsAndGuide(siteRoot) {
     });
   });
 
-  const shareFeedback = document.querySelector("[data-share-feedback]");
+  const shareFeedbackEls = document.querySelectorAll("[data-share-feedback]");
   document.querySelectorAll("[data-primary-download]").forEach((anchor) => {
     anchor.addEventListener("click", async (event) => {
-      if (anchor.dataset.isMobileShare !== "1") return;
+      const mode = anchor.dataset.actionMode;
+      if (mode === "mac-modal") {
+        event.preventDefault();
+        macModal.open(anchor);
+        return;
+      }
+      if (mode !== "mobile-share") return;
       event.preventDefault();
       if (navigator.share) {
         try {
@@ -1538,11 +1881,20 @@ function initDownloadsAndGuide(siteRoot) {
         }
       }
       const ok = await copyTextToClipboard(siteRoot);
-      if (shareFeedback) {
-        shareFeedback.hidden = false;
-        shareFeedback.textContent = ok
-          ? "Link copied. Open it on your Mac, Windows, or Linux laptop."
-          : siteRoot;
+      const feedbackMsg = ok
+        ? "Link copied. Open it on your Mac, Windows, or Linux laptop."
+        : siteRoot;
+      const localFeedback =
+        anchor.parentElement &&
+        anchor.parentElement.querySelector("[data-share-feedback]");
+      if (localFeedback) {
+        localFeedback.hidden = false;
+        localFeedback.textContent = feedbackMsg;
+      } else {
+        shareFeedbackEls.forEach((el) => {
+          el.hidden = false;
+          el.textContent = feedbackMsg;
+        });
       }
     });
   });
@@ -1554,6 +1906,7 @@ function initDownloadsAndGuide(siteRoot) {
     platform = refined;
     syncDownloadDom(currentRelease, platform, siteRoot);
     if (refined.os === "windows") updateGuideUi("windows");
+    if (scheduleRefresh) scheduleRefresh();
   });
 
   resolveLiveRelease().then((liveRelease) => {
@@ -1631,7 +1984,7 @@ function init() {
   });
   initLiveSearchPalette(gathering.scheduleRefresh);
   initFeaturesCarousel(reducedMotionMq);
-  initDownloadsAndGuide(siteRoot);
+  initDownloadsAndGuide(siteRoot, gathering.scheduleRefresh);
   gathering.scheduleRefresh();
 }
 

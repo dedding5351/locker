@@ -1115,4 +1115,14 @@ export const ipc = {
     }
     return (await getDemoProvider()).appCheckForUpdates(Boolean(force));
   },
+
+  async appInstallUpdate(manifestUrl: string): Promise<void> {
+    if (isTauriRuntime()) {
+      return invoke<void>(IPC_COMMANDS.APP_INSTALL_UPDATE, { manifestUrl });
+    }
+    return (await getDemoProvider()).appInstallUpdate(manifestUrl, {
+      onProgress: (progress) =>
+        emitLocalTauriEvent(TAURI_EVENTS.UPDATE_PROGRESS, progress),
+    });
+  },
 };

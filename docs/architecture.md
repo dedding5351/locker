@@ -16,7 +16,7 @@ flowchart LR
         Vault["Vault Layout &<br/>Atomic Organizer"]
         DB["SQLite WAL + FTS5<br/>(.locker/locker.db)"]
         Bundler["Gemini Smart Bundler<br/>5-Bucket + lopdf Merge"]
-        Updater["Release Update Checker<br/>Cookie-less GET (latest.json)"]
+        Updater["Release Checker & Updater<br/>latest.json + Ed25519 updater.json"]
     end
 
     FS[("Portable Local Vault<br/>Markdown + PDFs + Slides")]
@@ -147,11 +147,15 @@ See [docs/gemini-notebook.md](./gemini-notebook.md) for full details.
 
 ---
 
-## 6. Optional Release Update Checks (`src-tauri/src/updater.rs`)
+## 6. Optional Release Update Checks & In-App Updates (`src-tauri/src/updater.rs`)
 
-Locker includes optional, zero-telemetry release notifications designed for campus networks and strict origin isolation:
+Locker pairs a zero-telemetry release checker with user-initiated, Ed25519-verified 1-click in-app updates designed for campus networks, strict origin isolation, and zero recurring macOS Gatekeeper friction:
 
-- **Static manifest first, API fallback:** Tagged releases run `.github/scripts/generate-latest-manifest.mjs` in `.github/workflows/release.yml` to publish a static `latest.json` alongside `SHA256SUMS.txt`. The Rust backend queries `https://github.com/dedding5351/locker/releases/latest/download/latest.json` first (avoiding GitHub REST API IP rate limits behind shared campus Wi-Fi NATs) and falls back to `https://api.github.com/repos/dedding5351/locker/releases/latest` only if `latest.json` returns `404`.
-- **Isolated Rust HTTP client:** Update checks use a dedicated, cookie-less `reqwest` client (`rustls-tls`) in the Rust backend — never widening the WebView Content Security Policy, never sending institutional credentials, and never transmitting device IDs, vault metadata, or analytics.
-- **24-hour throttle & user control:** Automatic checks are enabled by default, throttled to at most once every 24 hours via `vault_settings.last_update_check_at`, and toggleable anytime in **Settings → About & Updates** (with manual checks, 7-day snooze, and per-version skip).
-- **No silent installs & strict URL validation:** Redirects and returned release/installer URLs are validated against trusted HTTPS GitHub release hosts (`github.com/dedding5351/locker/...`, `objects.githubusercontent.com`, `release-assets.githubusercontent.com`). Clicking download opens the verified link in the user's browser — Locker never auto-downloads or executes binaries.
+- **Dual static manifests + API fallback:** Tagged releases run `.github/scripts/generate-latest-manifest.mjs` in `.github/workflows/release.yml` to publish both a backward-compatible `latest.json` (including optional `updaterUrl`) and Tauri v2's Ed25519 `updater.json` alongside `SHA256SUMS.txt` and `site/install.sh`. The Rust backend queries `https://github.com/dedding5351/locker/releases/latest/download/latest.json` first (avoiding GitHub REST API IP rate limits behind shared campus Wi-Fi NATs) and falls back to `https://api.github.com/repos/dedding5351/locker/releases?per_page=10` when `latest.json` returns `404`.
+- **Isolated Rust HTTP client:** Update checks and downloads run inside the Rust backend over `rustls-tls` — never widening the WebView Content Security Policy, never sending institutional credentials, and never transmitting device IDs, vault metadata, or analytics.
+- **24-hour throttle & user control:** Automatic checks are enabled by default, throttled to at most once every 24 hours via `vault_settings.last_update_check_at`, and toggleable anytime in **Settings → About & Updates** (with manual checks, 7-day snooze, and per-version skip). Updates are **never** downloaded or installed silently.
+- **Ed25519-verified 1-click in-app install (`app_install_update`):** On release builds with a configured minisign public key (`src-tauri/tauri.conf.json`) and a supported target (macOS, Windows, or Linux AppImage), clicking **Install Update & Restart** invokes `app_install_update`:
+  1. Validates the target `updater.json` URL strictly against Locker's trusted HTTPS GitHub release allowlist (`github.com/dedding5351/locker/releases/.../updater.json`).
+  2. Uses `tauri-plugin-updater` to fetch `updater.json`, download the platform bundle (`.app.tar.gz`, `-setup.exe`, or `.AppImage`), and verify its **Ed25519 minisign signature** against the compile-time public key before swapping binaries.
+  3. Streams progress events (`locker://update-progress`) strictly to the `"main"` WebView, runs a best-effort SQLite WAL checkpoint before calling `app.restart()`, and falls back cleanly to opening the verified GitHub Releases download if any error occurs (or on Linux `.deb`/`.rpm` / debug builds).
+- **Zero-Gatekeeper macOS delivery:** First installs via `site/install.sh` (`curl | sh`) and subsequent Rust-fetched in-app updates avoid browser `com.apple.quarantine` attributes, so ad-hoc signed `Locker.app` builds launch without Gatekeeper warnings while preserving the expected one-time macOS Keychain confirmation (`io.github.dedding5351.locker` → **Always Allow**) when the ad-hoc binary hash changes between releases.

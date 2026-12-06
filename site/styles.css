@@ -17,6 +17,9 @@
   --dot-grid-color: rgba(17, 22, 35, 0.045);
   --mark-bg: #fde68a;
   --mark-ink: #111623;
+  --success: #16654e;
+  --success-foreground: #ffffff;
+  --modal-backdrop: rgba(11, 14, 20, 0.54);
   --sheet-shadow:
     0 1px 2px rgba(17, 22, 35, 0.05),
     0 20px 48px -16px rgba(17, 22, 35, 0.14);
@@ -50,6 +53,9 @@
   --dot-grid-color: rgba(226, 234, 255, 0.04);
   --mark-bg: rgba(250, 204, 21, 0.28);
   --mark-ink: #fef08a;
+  --success: #56d4ad;
+  --success-foreground: #062118;
+  --modal-backdrop: rgba(5, 8, 14, 0.72);
   --sheet-shadow:
     0 1px 2px rgba(0, 0, 0, 0.4),
     0 24px 56px -16px rgba(0, 0, 0, 0.7);
@@ -1861,12 +1867,14 @@ mark {
 }
 
 .guide-panels-stack {
-  display: grid;
-  align-items: start;
+  display: block;
+}
+
+.guide-panel {
+  animation: macPanelEnter 170ms var(--ease-out);
 }
 
 .guide-steps {
-  grid-area: 1 / 1;
   margin: 0;
   padding-left: 20px;
   display: flex;
@@ -1874,18 +1882,565 @@ mark {
   gap: 8px;
   font-size: var(--text-body);
   color: var(--secondary-foreground);
-  opacity: 0;
-  visibility: hidden;
-  pointer-events: none;
-  transition:
-    opacity 180ms var(--ease-out),
-    visibility 180ms var(--ease-out);
 }
 
-.guide-steps.is-active {
-  opacity: 1;
-  visibility: visible;
-  pointer-events: auto;
+.first-open-guide .mac-install-body {
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+
+/* Closing Mac Inline Card & Guided Mac Install Experience */
+.closing-mac-install {
+  margin-top: 22px;
+}
+
+.mac-install-inline-shell {
+  max-width: 640px;
+  margin: 0 auto;
+  padding: 24px 26px 22px;
+  border-radius: var(--radius-xl);
+  background-color: color-mix(in srgb, var(--card) 95%, transparent);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border: 1px solid var(--border-strong);
+  box-shadow: var(--sheet-shadow);
+  text-align: left;
+}
+
+.closing-other-platforms {
+  margin-top: 16px;
+}
+
+.mac-install-body {
+  color: var(--foreground);
+}
+
+.mac-install-view {
+  animation: macPanelEnter 170ms var(--ease-out);
+}
+
+.mac-install-view:focus,
+.mac-install-view:focus-visible {
+  outline: none;
+}
+
+@keyframes macPanelEnter {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.mac-view-head {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 18px;
+}
+
+.mac-view-title {
+  margin: 0;
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 7px;
+  font-size: var(--text-body);
+  line-height: 1.35;
+}
+
+.mac-view-title strong {
+  font-weight: 700;
+  color: var(--foreground);
+}
+
+.mac-view-sep {
+  color: var(--muted-foreground);
+}
+
+.mac-view-benefit {
+  font-size: var(--text-ui);
+  font-weight: 600;
+  color: var(--primary);
+}
+
+.mac-view-intro {
+  margin: 0;
+  font-size: var(--text-ui);
+  line-height: 1.54;
+  color: var(--secondary-foreground);
+}
+
+.mac-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 15px;
+}
+
+.mac-steps-compact {
+  gap: 11px;
+}
+
+.mac-step {
+  display: grid;
+  grid-template-columns: 26px minmax(0, 1fr);
+  gap: 12px;
+  align-items: start;
+}
+
+.mac-step-num {
+  width: 26px;
+  height: 26px;
+  margin-top: 1px;
+  border-radius: 999px;
+  background-color: var(--accent);
+  color: var(--accent-foreground);
+  font-size: var(--text-ui);
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.mac-step-content {
+  min-width: 0;
+}
+
+.mac-step-title {
+  margin: 0 0 3px;
+  font-size: var(--text-body);
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--foreground);
+}
+
+.mac-step-desc {
+  margin: 0;
+  font-size: var(--text-ui);
+  line-height: 1.56;
+  color: var(--secondary-foreground);
+}
+
+.mac-step-desc strong {
+  color: var(--foreground);
+  font-weight: 600;
+}
+
+.mac-step-desc code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.84rem;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background-color: var(--surface-sunken);
+  border: 1px solid var(--border);
+  color: var(--foreground);
+}
+
+.keycap {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 7px;
+  font-family: var(--font-sans);
+  font-size: var(--text-ui);
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--foreground);
+  background-color: var(--surface-sunken);
+  border: 1px solid var(--border-strong);
+  border-bottom-width: 2px;
+  border-radius: 5px;
+  white-space: nowrap;
+}
+
+.key-plus {
+  color: var(--muted-foreground);
+  font-weight: 600;
+  margin: 0 1px;
+}
+
+.mac-cmd-card {
+  margin-top: 8px;
+  border-radius: var(--radius-lg);
+  background-color: var(--surface-sunken);
+  border: 1px solid var(--border-strong);
+  overflow: hidden;
+}
+
+.mac-cmd-row {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 14px;
+}
+
+.mac-cmd-line {
+  width: 100%;
+  min-width: 0;
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.mac-cmd-line:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+.mac-cmd-prompt {
+  color: var(--primary);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.84rem;
+  font-weight: 700;
+  user-select: none;
+  flex-shrink: 0;
+}
+
+.mac-cmd-code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.84rem;
+  line-height: 1.5;
+  color: var(--foreground);
+  white-space: normal;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  user-select: all;
+}
+
+.mac-copy-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 8px 16px;
+  border: 0;
+  border-radius: var(--radius-md);
+  background-color: var(--primary);
+  color: var(--primary-foreground);
+  font-family: var(--font-sans);
+  font-size: var(--text-ui);
+  font-weight: 600;
+  line-height: 1.25;
+  white-space: nowrap;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition:
+    background-color 160ms var(--ease-out),
+    color 160ms var(--ease-out),
+    transform 140ms var(--ease-out);
+}
+
+.mac-copy-btn:hover {
+  background-color: var(--primary-hover);
+  transform: translateY(-1px);
+}
+
+.mac-copy-btn:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+.mac-copy-btn .mac-check-icon {
+  display: none;
+}
+
+.mac-copy-btn.is-copied {
+  background-color: var(--success);
+  color: var(--success-foreground);
+}
+
+.mac-copy-btn.is-copied:hover {
+  background-color: var(--success);
+  transform: none;
+}
+
+.mac-copy-btn.is-copied .mac-copy-icon {
+  display: none;
+}
+
+.mac-copy-btn.is-copied .mac-check-icon {
+  display: block;
+}
+
+.mac-copy-hint {
+  margin: 0;
+  padding: 9px 13px;
+  border-top: 1px solid var(--border);
+  background-color: color-mix(in srgb, var(--accent) 55%, var(--card));
+  font-size: var(--text-ui);
+  font-weight: 500;
+  line-height: 1.45;
+  color: var(--accent-foreground);
+}
+
+.mac-copy-hint .keycap {
+  background-color: var(--card);
+  font-size: 0.8125rem;
+}
+
+.mac-reassurance {
+  margin: 16px 0 0;
+  font-size: var(--text-ui);
+  line-height: 1.5;
+  color: var(--muted-foreground);
+}
+
+.mac-reassurance a {
+  color: var(--secondary-foreground);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-color: var(--border-strong);
+  transition:
+    color 150ms var(--ease-out),
+    text-decoration-color 150ms var(--ease-out);
+}
+
+.mac-reassurance a:hover {
+  color: var(--primary);
+  text-decoration-color: var(--primary);
+}
+
+.mac-reassurance a:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+
+.mac-switch-row {
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+}
+
+.mac-escape-btn,
+.mac-back-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 0;
+  border: 0;
+  background: transparent;
+  font-family: var(--font-sans);
+  font-size: var(--text-ui);
+  font-weight: 600;
+  line-height: 1.35;
+  cursor: pointer;
+  transition: color 150ms var(--ease-out);
+}
+
+.mac-escape-btn {
+  color: var(--secondary-foreground);
+}
+
+.mac-escape-btn span {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-color: var(--border-strong);
+  transition: text-decoration-color 150ms var(--ease-out);
+}
+
+.mac-escape-btn:hover {
+  color: var(--primary);
+}
+
+.mac-escape-btn:hover span {
+  text-decoration-color: var(--primary);
+}
+
+.mac-back-btn {
+  color: var(--primary);
+}
+
+.mac-back-btn:hover {
+  color: var(--primary-hover);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.mac-escape-btn:focus-visible,
+.mac-back-btn:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 3px;
+  border-radius: 4px;
+}
+
+.mac-tradeoff-note {
+  margin: 4px 0 0;
+  padding: 11px 14px;
+  border-left: 3px solid var(--primary);
+  border-radius: 0 var(--radius-md) var(--radius-md) 0;
+  background-color: var(--surface-sunken);
+  font-size: var(--text-ui);
+  line-height: 1.54;
+  color: var(--secondary-foreground);
+}
+
+.mac-dmg-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+  margin-bottom: 18px;
+}
+
+.mac-dmg-btn {
+  padding: 11px 22px;
+  font-size: var(--text-ui);
+}
+
+.mac-dmg-alt {
+  margin: 0;
+  font-size: var(--text-ui);
+  line-height: 1.45;
+  color: var(--muted-foreground);
+}
+
+.mac-dmg-alt a {
+  color: var(--secondary-foreground);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-color: var(--border-strong);
+  transition:
+    color 150ms var(--ease-out),
+    text-decoration-color 150ms var(--ease-out);
+}
+
+.mac-dmg-alt a:hover {
+  color: var(--primary);
+  text-decoration-color: var(--primary);
+}
+
+.mac-dmg-alt a:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+
+/* Guided Mac Install Modal */
+html.modal-open,
+body.modal-open {
+  overflow: hidden;
+}
+
+.mac-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 120;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background-color: var(--modal-backdrop);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  animation: macBackdropEnter 160ms var(--ease-out);
+}
+
+@keyframes macBackdropEnter {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.mac-modal-sheet {
+  width: min(100%, 588px);
+  max-height: calc(100dvh - 40px);
+  overflow-y: auto;
+  border-radius: var(--radius-xl);
+  background-color: var(--card);
+  border: 1px solid var(--border-strong);
+  box-shadow:
+    var(--sheet-shadow),
+    0 32px 64px -20px rgba(11, 14, 20, 0.34);
+  animation: macModalEnter 190ms var(--ease-out);
+}
+
+.mac-modal-sheet:focus,
+.mac-modal-sheet:focus-visible {
+  outline: none;
+}
+
+@keyframes macModalEnter {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.mac-modal-header {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 18px 24px 16px;
+  background-color: var(--card);
+  border-bottom: 1px solid var(--border);
+}
+
+.mac-modal-title {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: 1.45rem;
+  font-weight: 600;
+  line-height: 1.15;
+  letter-spacing: -0.025em;
+  color: var(--foreground);
+}
+
+.mac-modal-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  background-color: transparent;
+  color: var(--muted-foreground);
+  cursor: pointer;
+  flex-shrink: 0;
+  transition:
+    background-color 150ms var(--ease-out),
+    color 150ms var(--ease-out),
+    border-color 150ms var(--ease-out);
+}
+
+.mac-modal-close:hover {
+  background-color: var(--surface-hover);
+  color: var(--foreground);
+  border-color: var(--border);
+}
+
+.mac-modal-close:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+.mac-modal-content {
+  padding: 20px 24px 22px;
 }
 
 /* Footer */
@@ -2102,6 +2657,50 @@ mark {
 
   .first-open-guide {
     padding: 16px 14px;
+  }
+
+  .mac-install-inline-shell {
+    padding: 18px 16px;
+  }
+
+  .mac-modal-backdrop {
+    padding: 12px;
+  }
+
+  .mac-modal-sheet {
+    max-height: calc(100dvh - 24px);
+  }
+
+  .mac-modal-header {
+    padding: 15px 18px 14px;
+  }
+
+  .mac-modal-title {
+    font-size: 1.3rem;
+  }
+
+  .mac-modal-content {
+    padding: 16px 18px 18px;
+  }
+
+  .mac-cmd-row {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+    padding: 10px 12px;
+  }
+
+  .mac-copy-btn {
+    width: 100%;
+  }
+
+  .mac-dmg-actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .mac-dmg-btn {
+    width: 100%;
   }
 }
 

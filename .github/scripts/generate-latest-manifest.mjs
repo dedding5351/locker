@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 
 /**
- * Generates Locker's static `latest.json` release manifest from downloaded
- * GitHub Release installer assets, `SHA256SUMS.txt`, and `CHANGELOG.md`.
+ * Generates Locker's static `latest.json` release manifest (and optional
+ * Tauri v2 `updater.json` Ed25519 updater manifest) from downloaded
+ * GitHub Release installer assets, `.sig` files, `SHA256SUMS.txt`, and `CHANGELOG.md`.
  *
  * Zero external dependencies — runs directly on Node.js 22+.
  */
@@ -78,6 +79,44 @@ const PLATFORM_ORDER = [
   "linux-x86_64",
 ];
 
+/**
+ * Ordered Tauri v2 updater artifact classifiers. Each matched artifact must
+ * have a companion `<filename>.sig` file in `assetsDir` containing its
+ * minisign/Ed25519 signature to be included in `updater.json`.
+ */
+const UPDATER_PLATFORM_RULES = [
+  {
+    platform: "darwin-aarch64",
+    priority: 0,
+    pattern: /_(?:aarch64|arm64)\.app\.tar\.gz$/i,
+  },
+  {
+    platform: "darwin-x86_64",
+    priority: 0,
+    pattern: /_(?:x64|x86_64)\.app\.tar\.gz$/i,
+  },
+  {
+    platform: "windows-x86_64",
+    priority: 0,
+    pattern: /_(?:x64|x86_64)-setup\.exe$/i,
+  },
+  {
+    platform: "windows-x86_64",
+    priority: 1,
+    pattern: /_(?:x64|x86_64)(?:_[a-z]{2}-[A-Z]{2})?\.msi$/i,
+  },
+  {
+    platform: "linux-x86_64",
+    priority: 0,
+    pattern: /_(?:amd64|x86_64)\.AppImage$/i,
+  },
+  {
+    platform: "linux-x86_64",
+    priority: 1,
+    pattern: /_(?:amd64|x86_64)\.AppImage\.tar\.gz$/i,
+  },
+];
+
 function escapeRegExp(value) {
   return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
@@ -110,6 +149,23 @@ export function classifyAsset(filename) {
         priority: rule.priority,
         format: rule.format,
         label: rule.label,
+      };
+    }
+  }
+  return null;
+}
+
+/**
+ * Classifies a Tauri v2 updater bundle filename into a platform target and
+ * priority, or returns `null` for non-updater files (including `.sig` files).
+ */
+export function classifyUpdaterAsset(filename) {
+  const base = path.basename(filename);
+  for (const rule of UPDATER_PLATFORM_RULES) {
+    if (rule.pattern.test(base)) {
+      return {
+        platform: rule.platform,
+        priority: rule.priority,
       };
     }
   }
@@ -217,6 +273,88 @@ export function extractChangelogNotes(changelogContent, version) {
 }
 
 /**
+ * Builds the Tauri v2 `updater.json` manifest object by pairing updater bundles
+ * (`.app.tar.gz`, `-setup.exe`, `.AppImage`) with their companion `.sig` files.
+ */
+export function buildUpdaterManifest({
+  tag,
+  repo = DEFAULT_REPO,
+  assetsDir,
+  changelogContent = "",
+  pubDate,
+}) {
+  const { tagName, version } = normalizeTagAndVersion(tag);
+  const cleanRepo = String(repo || DEFAULT_REPO)
+    .trim()
+    .replace(/^\/+|\/+$/g, "");
+  const encodedTag = encodeURIComponent(tagName);
+  const downloadBase = `https://github.com/${cleanRepo}/releases/download/${encodedTag}`;
+
+  const grouped = new Map();
+
+  if (assetsDir && fs.existsSync(assetsDir)) {
+    const entries = fs.readdirSync(assetsDir, { withFileTypes: true });
+    for (const entry of entries) {
+      if (!entry.isFile()) {
+        continue;
+      }
+      const filename = entry.name;
+      const classification = classifyUpdaterAsset(filename);
+      if (!classification) {
+        continue;
+      }
+
+      const sigPath = path.join(assetsDir, `${filename}.sig`);
+      if (!fs.existsSync(sigPath) || !fs.statSync(sigPath).isFile()) {
+        continue;
+      }
+
+      const signature = fs.readFileSync(sigPath, "utf8").trim();
+      if (!signature) {
+        continue;
+      }
+
+      const bucket = grouped.get(classification.platform) ?? [];
+      bucket.push({
+        priority: classification.priority,
+        filename,
+        url: `${downloadBase}/${encodeURIComponent(filename)}`,
+        signature,
+      });
+      grouped.set(classification.platform, bucket);
+    }
+  }
+
+  const platforms = {};
+  for (const platformKey of PLATFORM_ORDER) {
+    const candidates = grouped.get(platformKey);
+    if (!candidates || candidates.length === 0) {
+      continue;
+    }
+
+    candidates.sort(
+      (a, b) => a.priority - b.priority || a.filename.localeCompare(b.filename),
+    );
+
+    const [primary] = candidates;
+    platforms[platformKey] = {
+      url: primary.url,
+      signature: primary.signature,
+    };
+  }
+
+  const resolvedPubDate =
+    pubDate ?? new Date().toISOString().replace(/\.\d{3}Z$/, "Z");
+
+  return {
+    version,
+    notes: extractChangelogNotes(changelogContent, version),
+    pub_date: resolvedPubDate,
+    platforms,
+  };
+}
+
+/**
  * Builds the `latest.json` manifest object from a directory of release assets.
  */
 export function buildManifest({
@@ -225,6 +363,7 @@ export function buildManifest({
   assetsDir,
   checksumsContent = "",
   hasChecksumsFile = true,
+  hasUpdaterManifest,
   changelogContent = "",
   pubDate,
   isSigned = false,
@@ -242,6 +381,21 @@ export function buildManifest({
   const releaseUrl = `https://github.com/${cleanRepo}/releases/tag/${encodedTag}`;
   const checksumsUrl = hasChecksumsFile
     ? `${downloadBase}/SHA256SUMS.txt`
+    : null;
+  const resolvedHasUpdaterManifest =
+    typeof hasUpdaterManifest === "boolean"
+      ? hasUpdaterManifest
+      : Object.keys(
+          buildUpdaterManifest({
+            tag: tagName,
+            repo: cleanRepo,
+            assetsDir,
+            changelogContent,
+            pubDate,
+          }).platforms,
+        ).length > 0;
+  const updaterUrl = resolvedHasUpdaterManifest
+    ? `${downloadBase}/updater.json`
     : null;
 
   const checksumMap = parseSha256Sums(checksumsContent);
@@ -321,6 +475,7 @@ export function buildManifest({
     notes: extractChangelogNotes(changelogContent, version),
     releaseUrl,
     checksumsUrl,
+    updaterUrl,
     isSigned: Boolean(isSigned),
     isPrerelease: Boolean(resolvedIsPrerelease),
     platforms,
@@ -328,7 +483,8 @@ export function buildManifest({
 }
 
 /**
- * Reads inputs from disk, builds the manifest, and writes formatted JSON to `outputPath`.
+ * Reads inputs from disk, builds the manifest(s), and writes formatted JSON
+ * to `outputPath` (and optionally `updaterOutputPath`).
  */
 export function generateManifestFile({
   tag,
@@ -337,6 +493,8 @@ export function generateManifestFile({
   checksumsPath = "SHA256SUMS.txt",
   changelogPath = "CHANGELOG.md",
   outputPath = "latest.json",
+  updaterOutputPath,
+  hasUpdaterManifest,
   pubDate,
   isSigned = false,
   isPrerelease,
@@ -350,6 +508,20 @@ export function generateManifestFile({
     changelogPath && fs.existsSync(changelogPath)
       ? fs.readFileSync(changelogPath, "utf8")
       : "";
+  const resolvedPubDate =
+    pubDate ?? new Date().toISOString().replace(/\.\d{3}Z$/, "Z");
+
+  const updaterManifest = buildUpdaterManifest({
+    tag,
+    repo,
+    assetsDir,
+    changelogContent,
+    pubDate: resolvedPubDate,
+  });
+  const resolvedHasUpdaterManifest =
+    typeof hasUpdaterManifest === "boolean"
+      ? hasUpdaterManifest
+      : Object.keys(updaterManifest.platforms).length > 0;
 
   const manifest = buildManifest({
     tag,
@@ -357,8 +529,9 @@ export function generateManifestFile({
     assetsDir,
     checksumsContent,
     hasChecksumsFile,
+    hasUpdaterManifest: resolvedHasUpdaterManifest,
     changelogContent,
-    pubDate,
+    pubDate: resolvedPubDate,
     isSigned,
     isPrerelease,
     name,
@@ -371,6 +544,16 @@ export function generateManifestFile({
     `${JSON.stringify(manifest, null, 2)}\n`,
     "utf8",
   );
+
+  if (updaterOutputPath) {
+    const resolvedUpdaterOutput = path.resolve(updaterOutputPath);
+    fs.mkdirSync(path.dirname(resolvedUpdaterOutput), { recursive: true });
+    fs.writeFileSync(
+      resolvedUpdaterOutput,
+      `${JSON.stringify(updaterManifest, null, 2)}\n`,
+      "utf8",
+    );
+  }
 
   return manifest;
 }
@@ -397,6 +580,7 @@ function parseCliArgs(argv) {
     checksumsPath: "SHA256SUMS.txt",
     changelogPath: "CHANGELOG.md",
     outputPath: "latest.json",
+    updaterOutputPath: undefined,
     pubDate: undefined,
     isSigned: parseBoolFlag(process.env.LOCKER_RELEASE_SIGNED || "false"),
     isPrerelease: process.env.LOCKER_RELEASE_PRERELEASE
@@ -434,6 +618,9 @@ function parseCliArgs(argv) {
       case "--output":
         options.outputPath = next();
         break;
+      case "--updater-output":
+        options.updaterOutputPath = next();
+        break;
       case "--pub-date":
         options.pubDate = next();
         break;
@@ -458,7 +645,8 @@ function parseCliArgs(argv) {
             "  --assets-dir <dir>    Directory of downloaded release assets (default: release-assets)",
             "  --checksums <file>    Path to SHA256SUMS.txt (default: SHA256SUMS.txt)",
             "  --changelog <file>    Path to CHANGELOG.md (default: CHANGELOG.md)",
-            "  --output <file>       Output JSON path (default: latest.json)",
+            "  --output <file>         Output latest.json path (default: latest.json)",
+            "  --updater-output <file> Optional output path for Tauri v2 updater.json",
             "  --pub-date <iso8601>  Override release publish timestamp (UTC ISO-8601)",
             "  --signed <bool>       Whether installers are code-signed (default: false)",
             "  --prerelease <bool>   Whether this release is a pre-release (default: inferred from tag)",
@@ -487,6 +675,17 @@ if (isMainModule) {
     console.error(
       `Generated ${options.outputPath} for ${manifest.tagName} (${platformCount} platform(s))`,
     );
+    if (options.updaterOutputPath) {
+      const updaterJson = JSON.parse(
+        fs.readFileSync(path.resolve(options.updaterOutputPath), "utf8"),
+      );
+      const updaterPlatformCount = Object.keys(
+        updaterJson.platforms ?? {},
+      ).length;
+      console.error(
+        `Generated ${options.updaterOutputPath} for ${manifest.tagName} (${updaterPlatformCount} signed platform(s))`,
+      );
+    }
   } catch (error) {
     console.error(`generate-latest-manifest error: ${error.message}`);
     process.exit(1);

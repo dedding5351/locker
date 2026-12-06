@@ -15,6 +15,7 @@ import { cn } from "@/lib/utils";
 import { formatDate, formatRelativeTime } from "../../lib/aurora";
 import { ipc, normalizeIpcError, openExternalUrl } from "../../lib/ipc";
 import {
+  canAutoInstallRelease,
   isSnoozeActive,
   isVersionSkipped,
   normalizeVersionString,
@@ -132,6 +133,7 @@ export function UpdatesSettingsSection() {
   const nextVersionLabel = release
     ? (normalizeVersionString(release.version) ?? release.version)
     : null;
+  const canAutoInstall = canAutoInstallRelease(release);
 
   return (
     <div className="space-y-6">
@@ -234,9 +236,13 @@ export function UpdatesSettingsSection() {
                   ? "You chose to skip reminders for this release. You can still inspect the release notes or clear the skip."
                   : snoozed && settings?.updateSnoozedUntil
                     ? `Update reminders are snoozed until ${formatDate(settings.updateSnoozedUntil)}.`
-                    : release.publishedAt
-                      ? `Released ${formatDate(release.publishedAt)}. Review what's new and download the installer for ${platformLabel}.`
-                      : `Review what's new and download the installer for ${platformLabel}.`}
+                    : canAutoInstall
+                      ? release.publishedAt
+                        ? `Released ${formatDate(release.publishedAt)}. Review what's new and install directly inside Locker.`
+                        : "Review what's new and install directly inside Locker."
+                      : release.publishedAt
+                        ? `Released ${formatDate(release.publishedAt)}. Review what's new and download the installer for ${platformLabel}.`
+                        : `Review what's new and download the installer for ${platformLabel}.`}
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2 shrink-0">
@@ -253,7 +259,9 @@ export function UpdatesSettingsSection() {
               )}
               <Button size="sm" variant="default" onClick={openModal}>
                 <Download className="size-3.5" aria-hidden="true" />
-                View Update &amp; Download
+                {canAutoInstall
+                  ? "View Update & Install"
+                  : "View Update & Download"}
               </Button>
             </div>
           </div>
@@ -404,12 +412,17 @@ export function UpdatesSettingsSection() {
               How updates work
             </h3>
             <p className="mt-0.5 text-xs text-secondary-foreground leading-relaxed">
-              When a new release is available, Locker links directly to the
-              official GitHub Release installer and SHA-256 checksums so you
-              stay in full control of when and what you install.
+              When a new release is available, Locker can download, verify, and
+              install the update directly when you click Install, or link you to
+              the official GitHub Release installer and SHA-256 checksums. You
+              always stay in full control of when updates install.
             </p>
           </div>
-          <UnsignedUpdateGuidance os={appInfo?.os} compact />
+          <UnsignedUpdateGuidance
+            os={appInfo?.os}
+            inAppUpdaterAvailable={canAutoInstall}
+            compact
+          />
         </div>
       </Card>
     </div>

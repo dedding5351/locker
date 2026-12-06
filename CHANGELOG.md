@@ -5,6 +5,21 @@ All notable changes to **Locker** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.1.4] - 2026-12-05
+
+### Added
+
+- **macOS One-Line `curl | sh` Installer (Zero Gatekeeper Popups):**
+  - Added POSIX-compliant [`site/install.sh`](./site/install.sh) hosted at `https://locker-study.vercel.app/install.sh` (with `text/plain` + `X-Content-Type-Options: nosniff` headers in `vercel.json`) and attached to every GitHub Release as `install.sh`.
+  - Automatically detects Apple Silicon (`arm64`, including inside Rosetta 2 shells) vs. Intel (`x86_64`), resolves the latest GitHub Release tag without burning API rate limits, verifies the downloaded archive against `SHA256SUMS.txt`, atomically installs `Locker.app` into `/Applications` (or `~/Applications` without `sudo`), and launches Locker with zero `com.apple.quarantine` attributes.
+- **Cross-Platform Ed25519 1-Click In-App Updater:**
+  - Integrated `tauri-plugin-updater` and `tauri-plugin-process` in `src-tauri/` with Ed25519 signature verification (`bundle.createUpdaterArtifacts: true` and `plugins.updater.pubkey` in `src-tauri/tauri.conf.json`), strict manifest URL allowlisting (`validate_updater_manifest_url`), minisign public key validation, best-effort SQLite `PRAGMA wal_checkpoint(TRUNCATE)` prior to restart, and live `"locker://update-progress"` IPC events strictly scoped to the `"main"` window.
+  - Added **Install Update & Restart** progress UI across `UpdateModal`, `UpdateController`, and **Settings → About & Updates**, with live download percentage/byte progress, automatic fallback to manual download/SHA-256 verification for Linux `.deb`/`.rpm` or unsigned builds, and expected one-time macOS Keychain guidance.
+- **Signed `updater.json` Release Manifest Pipeline:**
+  - Extended `.github/scripts/generate-latest-manifest.mjs` and `.github/workflows/release.yml` to generate and publish Tauri v2's `updater.json` (with per-platform Ed25519 `.sig` signatures for `darwin-aarch64`, `darwin-x86_64`, `windows-x86_64`, and `linux-x86_64`) alongside backward-compatible `latest.json` (`updaterUrl`), `SHA256SUMS.txt`, and `install.sh`.
+- **Redesigned Guided macOS Landing Page:**
+  - Updated the landing page (`site/index.html`, `site/app.js`, `site/styles.css`, `site/scripts/build.mjs`) with an **Install for Mac** Hero CTA, a calm 3-step **Quick Install** modal and inline `#download` card featuring one-click copy for `curl -fsSL https://locker-study.vercel.app/install.sh | sh`, and an inline **"Prefer not to use Terminal?"** `.dmg` fallback with System Settings approval steps.
+
 ## [0.1.3] - 2026-12-04
 
 ### Fixed
@@ -90,6 +105,7 @@ Initial open-source release of **Locker** — a lightweight, local-first desktop
   - Envelope-encrypted credential storage (`XChaCha20-Poly1305` + OS Keychain under `io.github.dedding5351.locker`), sandboxed `locker-asset` protocol isolated to the `"main"` WebView, SSRF + DNS-rebinding guards, executable open-in-default-app denylist, and ZIP XML decompression caps.
   - Cross-platform GitHub Actions CI, multi-platform release packaging workflow with `SHA256SUMS.txt`, Dependabot, issue/PR templates, `SECURITY.md`, `CODE_OF_CONDUCT.md`, `THIRD_PARTY_NOTICES.md`, and public `docs/` guides.
 
+[0.1.4]: https://github.com/dedding5351/locker/compare/v0.1.3...v0.1.4
 [0.1.3]: https://github.com/dedding5351/locker/compare/v0.1.2...v0.1.3
 [0.1.2]: https://github.com/dedding5351/locker/compare/v0.1.1...v0.1.2
 [0.1.1]: https://github.com/dedding5351/locker/compare/v0.1.0...v0.1.1

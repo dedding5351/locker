@@ -5,6 +5,7 @@ import "@fontsource-variable/jetbrains-mono/wght-italic.css";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { Analytics } from "@vercel/analytics/react";
 import { applyCachedAppearanceToDocument } from "./stores/ui-store";
 import App from "./App";
 import "./styles/global.css";
@@ -30,6 +31,7 @@ createRoot(rootEl).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
       <App />
+      <Analytics />
     </QueryClientProvider>
   </StrictMode>,
 );

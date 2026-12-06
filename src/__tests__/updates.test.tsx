@@ -2,6 +2,7 @@ import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { invoke } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
 import { toast } from "sonner";
 import { LeftRail } from "../components/layout/LeftRail";
 import { SettingsView } from "../components/settings/SettingsView";
@@ -10,9 +11,11 @@ import { demoProvider } from "../lib/demo-provider";
 import { ipc } from "../lib/ipc";
 import {
   IPC_COMMANDS,
+  TAURI_EVENTS,
   type AppBuildInfo,
   type ReleaseInfo,
   type UpdateCheckResult,
+  type UpdateInstallProgress,
 } from "../lib/types";
 import { useSyncStore } from "../stores/sync-store";
 import { useUiStore } from "../stores/ui-store";
@@ -27,6 +30,10 @@ import { renderWithQueryClient } from "./test-utils";
 
 vi.mock("@tauri-apps/api/core", () => ({
   invoke: vi.fn(),
+}));
+
+vi.mock("@tauri-apps/api/event", () => ({
+  listen: vi.fn(),
 }));
 
 const MAC_APP_INFO: AppBuildInfo = {
@@ -84,6 +91,13 @@ const SAMPLE_RELEASE: ReleaseInfo = {
   isSigned: false,
 };
 
+const AUTO_INSTALL_RELEASE: ReleaseInfo = {
+  ...SAMPLE_RELEASE,
+  canAutoInstall: true,
+  updaterManifestUrl:
+    "https://github.com/dedding5351/locker/releases/download/v0.2.0/updater.json",
+};
+
 function makeUpdateAvailableResult(
   overrides: Partial<UpdateCheckResult> = {},
 ): UpdateCheckResult {
@@ -107,6 +121,7 @@ describe("In-app release updates (store, controller, modal, rail, and Settings)"
     useSyncStore.getState().reset();
     useUpdateStore.getState().reset();
     vi.mocked(invoke).mockReset();
+    vi.mocked(listen).mockReset();
     delete (window as unknown as Record<string, unknown>).__TAURI_INTERNALS__;
   });
 
@@ -165,6 +180,113 @@ describe("In-app release updates (store, controller, modal, rail, and Settings)"
         IPC_COMMANDS.APP_CHECK_FOR_UPDATES,
         { force: true },
       );
+
+      mockedInvoke.mockResolvedValueOnce(undefined);
+      await ipc.appInstallUpdate(AUTO_INSTALL_RELEASE.updaterManifestUrl!);
+      expect(mockedInvoke).toHaveBeenLastCalledWith(
+        IPC_COMMANDS.APP_INSTALL_UPDATE,
+        { manifestUrl: AUTO_INSTALL_RELEASE.updaterManifestUrl },
+      );
+    });
+
+    it("subscribes to locker://update-progress in Tauri runtime, updates install progress, and cleans up listener on settle or error", async () => {
+      const mockedInvoke = vi.mocked(invoke);
+      const mockedListen = vi.mocked(listen);
+      (window as unknown as Record<string, unknown>).__TAURI_INTERNALS__ = {};
+
+      const unlistenSpy = vi.fn();
+      const captured: {
+        handler: ((event: { payload: UpdateInstallProgress }) => void) | null;
+      } = { handler: null };
+      mockedListen.mockImplementation(async (eventName, handler) => {
+        expect(eventName).toBe(TAURI_EVENTS.UPDATE_PROGRESS);
+        captured.handler = handler as unknown as (event: {
+          payload: UpdateInstallProgress;
+        }) => void;
+        return unlistenSpy;
+      });
+
+      let resolveInstall!: () => void;
+      mockedInvoke.mockImplementationOnce(
+        () =>
+          new Promise<void>((resolve) => {
+            resolveInstall = resolve;
+          }),
+      );
+
+      useUpdateStore.setState({
+        appInfo: MAC_APP_INFO,
+        status: "update_available",
+        release: AUTO_INSTALL_RELEASE,
+        modalOpen: true,
+      });
+
+      const installPromise = useUpdateStore.getState().installUpdate();
+      await waitFor(() => {
+        expect(mockedListen).toHaveBeenCalledTimes(1);
+      });
+
+      // Emit progress updates through the Tauri listener
+      captured.handler?.({
+        payload: {
+          phase: "downloading",
+          downloadedBytes: 8_808_038,
+          totalBytes: 14_889_779,
+        },
+      });
+      expect(useUpdateStore.getState().installState).toBe("downloading");
+      expect(useUpdateStore.getState().installProgress?.downloadedBytes).toBe(
+        8_808_038,
+      );
+
+      captured.handler?.({
+        payload: {
+          phase: "verifying",
+          downloadedBytes: 14_889_779,
+          totalBytes: 14_889_779,
+        },
+      });
+      expect(useUpdateStore.getState().installState).toBe("verifying");
+
+      // Modal cannot be closed while install is active
+      useUpdateStore.getState().closeModal();
+      expect(useUpdateStore.getState().modalOpen).toBe(true);
+
+      resolveInstall();
+      const ok = await installPromise;
+      expect(ok).toBe(true);
+      expect(useUpdateStore.getState().installState).toBe("restarting");
+      expect(unlistenSpy).toHaveBeenCalledTimes(1);
+
+      // Reset and test error teardown + clearInstallError
+      useUpdateStore.getState().reset();
+      expect(useUpdateStore.getState().installState).toBe("idle");
+      expect(useUpdateStore.getState().installProgress).toBeNull();
+
+      const errorUnlistenSpy = vi.fn();
+      mockedListen.mockResolvedValueOnce(errorUnlistenSpy);
+      mockedInvoke.mockRejectedValueOnce({
+        code: "INTERNAL",
+        message: "Signature verification failed.",
+      });
+      useUpdateStore.setState({
+        appInfo: MAC_APP_INFO,
+        status: "update_available",
+        release: AUTO_INSTALL_RELEASE,
+        modalOpen: true,
+      });
+
+      const failed = await useUpdateStore.getState().installUpdate();
+      expect(failed).toBe(false);
+      expect(useUpdateStore.getState().installState).toBe("error");
+      expect(useUpdateStore.getState().installError).toBe(
+        "Signature verification failed.",
+      );
+      expect(errorUnlistenSpy).toHaveBeenCalledTimes(1);
+
+      useUpdateStore.getState().clearInstallError();
+      expect(useUpdateStore.getState().installState).toBe("idle");
+      expect(useUpdateStore.getState().installError).toBeNull();
     });
 
     it("separates automatic vs manual check state and resets session banner dismissal on a newer version", async () => {
@@ -662,6 +784,197 @@ describe("In-app release updates (store, controller, modal, rail, and Settings)"
         screen.queryByTestId("unsigned-update-guidance"),
       ).not.toBeInTheDocument();
     });
+
+    it("renders 1-click Install Update & Restart, calm macOS Keychain-only guidance, progress phases with byte readout, and disables close/skip/remind while active", async () => {
+      const user = userEvent.setup();
+      const openSpy = vi.spyOn(window, "open").mockImplementation(() => null);
+
+      let emitProgress: ((progress: UpdateInstallProgress) => void) | undefined;
+      let finishInstall!: () => void;
+      demoProvider.setDemoUpdateInstallHandler(
+        async (manifestUrl, onProgress) => {
+          expect(manifestUrl).toBe(AUTO_INSTALL_RELEASE.updaterManifestUrl);
+          emitProgress = onProgress;
+          await new Promise<void>((resolve) => {
+            finishInstall = resolve;
+          });
+        },
+      );
+
+      useUpdateStore.setState({
+        appInfo: MAC_APP_INFO,
+        status: "update_available",
+        release: AUTO_INSTALL_RELEASE,
+        modalOpen: true,
+      });
+
+      renderWithQueryClient(<UpdateModal />);
+
+      const modal = await screen.findByTestId("update-available-modal");
+      expect(modal).toHaveTextContent(
+        "A new version of Locker is ready. Updates only install when you click below.",
+      );
+
+      // Primary button is 1-click install, NOT external download
+      const installBtn = within(modal).getByRole("button", {
+        name: /Install Update & Restart/i,
+      });
+      expect(installBtn).toBeInTheDocument();
+      expect(
+        within(modal).queryByRole("button", {
+          name: /Download for macOS \(Apple Silicon\)/i,
+        }),
+      ).not.toBeInTheDocument();
+
+      // Subtle manual fallback link exists before errors
+      const manualLink = within(modal).getByRole("button", {
+        name: /Download manually from GitHub/i,
+      });
+      await user.click(manualLink);
+      expect(openSpy).toHaveBeenCalledWith(
+        AUTO_INSTALL_RELEASE.recommendedAsset?.url,
+        "_blank",
+        "noopener,noreferrer",
+      );
+
+      // macOS guidance shows Keychain-only reassurance without Gatekeeper steps
+      const guidance = within(modal).getByTestId("unsigned-update-guidance");
+      expect(guidance).toHaveTextContent(/No Gatekeeper warnings/i);
+      expect(guidance).toHaveTextContent(/io\.github\.dedding5351\.locker/i);
+      expect(guidance).toHaveTextContent(/Always Allow/i);
+      expect(guidance).not.toHaveTextContent(/Privacy & Security/i);
+      expect(guidance).not.toHaveTextContent(/Open Anyway/i);
+      expect(guidance).not.toHaveTextContent(/xattr -cr/i);
+
+      // Click Install Update & Restart -> renders progress card & locks actions
+      await user.click(installBtn);
+
+      const progressCard = await within(modal).findByTestId(
+        "update-install-progress",
+      );
+      expect(progressCard).toHaveTextContent("Downloading Locker v0.2.0…");
+
+      // Close button hidden and Skip / Remind Later disabled while installing
+      expect(
+        within(modal).queryByRole("button", { name: "Close dialog" }),
+      ).not.toBeInTheDocument();
+      expect(
+        within(modal).getByRole("button", { name: "Skip this version" }),
+      ).toBeDisabled();
+      expect(
+        within(modal).getByRole("button", { name: "Remind me later" }),
+      ).toBeDisabled();
+
+      // Emit downloading progress with known total -> 8.4 MB / 14.2 MB
+      act(() => {
+        emitProgress?.({
+          phase: "downloading",
+          downloadedBytes: Math.round(8.4 * 1024 * 1024),
+          totalBytes: Math.round(14.2 * 1024 * 1024),
+        });
+      });
+      expect(
+        within(progressCard).getByTestId("update-install-bytes"),
+      ).toHaveTextContent("8.4 MB / 14.2 MB");
+
+      // Emit verifying -> installing -> restarting phases
+      act(() => {
+        emitProgress?.({
+          phase: "verifying",
+          downloadedBytes: Math.round(14.2 * 1024 * 1024),
+          totalBytes: Math.round(14.2 * 1024 * 1024),
+        });
+      });
+      expect(progressCard).toHaveTextContent("Verifying signature…");
+
+      act(() => {
+        emitProgress?.({
+          phase: "installing",
+          downloadedBytes: Math.round(14.2 * 1024 * 1024),
+          totalBytes: Math.round(14.2 * 1024 * 1024),
+        });
+      });
+      expect(progressCard).toHaveTextContent("Installing update…");
+
+      await act(async () => {
+        emitProgress?.({
+          phase: "restarting",
+          downloadedBytes: Math.round(14.2 * 1024 * 1024),
+          totalBytes: Math.round(14.2 * 1024 * 1024),
+        });
+        finishInstall();
+        await Promise.resolve();
+      });
+      expect(progressCard).toHaveTextContent("Restarting Locker…");
+    });
+
+    it("shows calm error alert with Retry Install and prominent manual GitHub download fallback when in-app install fails", async () => {
+      const user = userEvent.setup();
+      const openSpy = vi.spyOn(window, "open").mockImplementation(() => null);
+
+      let attempt = 0;
+      demoProvider.setDemoUpdateInstallHandler(
+        async (_manifestUrl, onProgress) => {
+          attempt += 1;
+          if (attempt === 1) {
+            throw {
+              code: "NETWORK",
+              message: "Download interrupted while fetching updater bundle.",
+            };
+          }
+          onProgress?.({
+            phase: "restarting",
+            downloadedBytes: 1024,
+            totalBytes: 1024,
+          });
+        },
+      );
+
+      useUpdateStore.setState({
+        appInfo: MAC_APP_INFO,
+        status: "update_available",
+        release: AUTO_INSTALL_RELEASE,
+        modalOpen: true,
+      });
+
+      renderWithQueryClient(<UpdateModal />);
+      const modal = await screen.findByTestId("update-available-modal");
+
+      await user.click(
+        within(modal).getByRole("button", {
+          name: /Install Update & Restart/i,
+        }),
+      );
+
+      const errAlert = await within(modal).findByTestId("update-install-error");
+      expect(errAlert).toHaveTextContent(
+        "Couldn't install update automatically",
+      );
+      expect(errAlert).toHaveTextContent(
+        "Download interrupted while fetching updater bundle.",
+      );
+
+      // Fallback button opens GitHub asset download
+      await user.click(
+        within(errAlert).getByRole("button", {
+          name: /Download manually from GitHub/i,
+        }),
+      );
+      expect(openSpy).toHaveBeenCalledWith(
+        AUTO_INSTALL_RELEASE.recommendedAsset?.url,
+        "_blank",
+        "noopener,noreferrer",
+      );
+
+      // Retry Install re-invokes updater and succeeds on attempt 2
+      await user.click(
+        within(errAlert).getByRole("button", { name: /Retry Install/i }),
+      );
+      await waitFor(() => {
+        expect(useUpdateStore.getState().installState).toBe("restarting");
+      });
+      expect(attempt).toBe(2);
+    });
   });
 
   describe("LeftRail ambient update pill & settings accent dot", () => {
@@ -878,6 +1191,59 @@ describe("In-app release updates (store, controller, modal, rail, and Settings)"
       expect(
         await screen.findByTestId("update-prerelease-badge"),
       ).toHaveTextContent("Pre-release");
+    });
+
+    it("aligns Settings and UpdateController copy for in-app install readiness when canAutoInstall is true", async () => {
+      const mockedInvoke = vi.mocked(invoke);
+      (window as unknown as Record<string, unknown>).__TAURI_INTERNALS__ = {};
+
+      const baseSettings = {
+        ...demoProvider.vaultGetSettings(),
+        onboardingCompleted: true,
+        autoCheckUpdates: true,
+        lastSeenAppVersion: "0.1.0",
+      };
+
+      mockedInvoke.mockImplementation(async (cmd) => {
+        if (cmd === IPC_COMMANDS.APP_GET_INFO) return MAC_APP_INFO;
+        if (cmd === IPC_COMMANDS.APP_CHECK_FOR_UPDATES) {
+          return makeUpdateAvailableResult({ release: AUTO_INSTALL_RELEASE });
+        }
+        return baseSettings;
+      });
+
+      const { Toaster } = await import("sonner");
+      useUiStore.getState().openSettings("updates");
+
+      renderWithQueryClient(
+        <>
+          <UpdateController
+            settings={baseSettings}
+            isLaunchAnimaticActive={false}
+            startupDelayMs={10}
+            allowAutoCheckInTest
+          />
+          <SettingsView />
+          <Toaster />
+        </>,
+      );
+
+      expect(
+        await screen.findByText("New features and fixes are ready to install."),
+      ).toBeInTheDocument();
+
+      const updateBanner = await screen.findByTestId(
+        "settings-update-available-banner",
+      );
+      expect(
+        within(updateBanner).getByRole("button", {
+          name: /View Update & Install/i,
+        }),
+      ).toBeInTheDocument();
+
+      const guidance = screen.getByTestId("unsigned-update-guidance");
+      expect(guidance).toHaveTextContent(/No Gatekeeper warnings/i);
+      expect(guidance).not.toHaveTextContent(/xattr -cr/i);
     });
   });
 });

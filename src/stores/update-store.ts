@@ -1,11 +1,15 @@
 import { create } from "zustand";
-import { ipc, normalizeIpcError } from "../lib/ipc";
-import type {
-  AppBuildInfo,
-  ReleaseInfo,
-  UpdateCheckResult,
-  UpdateCheckSource,
-  UpdateCheckStatus,
+import type { UnlistenFn } from "@tauri-apps/api/event";
+import { ipc, normalizeIpcError, subscribeTauriEvent } from "../lib/ipc";
+import {
+  TAURI_EVENTS,
+  type AppBuildInfo,
+  type ReleaseInfo,
+  type UpdateCheckResult,
+  type UpdateCheckSource,
+  type UpdateCheckStatus,
+  type UpdateInstallPhase,
+  type UpdateInstallProgress,
 } from "../lib/types";
 
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
@@ -162,6 +166,29 @@ export function isActionableUpdate(
   return !isVersionSkipped(release.version, skippedVersion);
 }
 
+export type UpdateInstallState = "idle" | UpdateInstallPhase | "error";
+
+export function isUpdateInstallActive(
+  installState: UpdateInstallState,
+): boolean {
+  return (
+    installState === "downloading" ||
+    installState === "verifying" ||
+    installState === "installing" ||
+    installState === "restarting"
+  );
+}
+
+export function canAutoInstallRelease(
+  release: ReleaseInfo | null | undefined,
+): boolean {
+  return Boolean(
+    release?.canAutoInstall &&
+    typeof release.updaterManifestUrl === "string" &&
+    release.updaterManifestUrl.trim().length > 0,
+  );
+}
+
 export interface UpdateStoreState {
   appInfo: AppBuildInfo | null;
   status: UpdateCheckStatus | "idle";
@@ -174,11 +201,16 @@ export interface UpdateStoreState {
   modalOpen: boolean;
   bannerDismissedForSession: boolean;
   hasRunStartupCheck: boolean;
+  installState: UpdateInstallState;
+  installProgress: UpdateInstallProgress | null;
+  installError: string | null;
 
   loadAppInfo: (options?: { force?: boolean }) => Promise<AppBuildInfo | null>;
   checkForUpdates: (options?: {
     manual?: boolean;
   }) => Promise<UpdateCheckResult | null>;
+  installUpdate: () => Promise<boolean>;
+  clearInstallError: () => void;
   openModal: () => void;
   closeModal: () => void;
   dismissBannerForSession: () => void;
@@ -198,10 +230,27 @@ const INITIAL_UPDATE_STATE = {
   modalOpen: false,
   bannerDismissedForSession: false,
   hasRunStartupCheck: false,
+  installState: "idle" as UpdateInstallState,
+  installProgress: null as UpdateInstallProgress | null,
+  installError: null as string | null,
 };
 
 let inFlightAppInfoPromise: Promise<AppBuildInfo | null> | null = null;
 let activeCheckSeq = 0;
+let activeInstallSeq = 0;
+let activeInstallUnlisten: UnlistenFn | null = null;
+
+function cleanupActiveInstallListener(): void {
+  const unlisten = activeInstallUnlisten;
+  activeInstallUnlisten = null;
+  if (unlisten) {
+    try {
+      unlisten();
+    } catch {
+      // Ignore unlisten errors during teardown
+    }
+  }
+}
 
 export const useUpdateStore = create<UpdateStoreState>((set, get) => ({
   ...INITIAL_UPDATE_STATE,
@@ -266,6 +315,13 @@ export const useUpdateStore = create<UpdateStoreState>((set, get) => ({
             bannerDismissedForSession: isDifferentRelease
               ? false
               : state.bannerDismissedForSession,
+            ...(isDifferentRelease && !isUpdateInstallActive(state.installState)
+              ? {
+                  installState: "idle" as UpdateInstallState,
+                  installProgress: null,
+                  installError: null,
+                }
+              : {}),
           };
         }
 
@@ -278,6 +334,13 @@ export const useUpdateStore = create<UpdateStoreState>((set, get) => ({
             error: null,
             isChecking: false,
             lastCheckWasManual: manual,
+            ...(!isUpdateInstallActive(state.installState)
+              ? {
+                  installState: "idle" as UpdateInstallState,
+                  installProgress: null,
+                  installError: null,
+                }
+              : {}),
           };
         }
 
@@ -355,9 +418,109 @@ export const useUpdateStore = create<UpdateStoreState>((set, get) => ({
     }
   },
 
+  installUpdate: async () => {
+    const state = get();
+    if (isUpdateInstallActive(state.installState)) {
+      return false;
+    }
+    const release = state.release;
+    const manifestUrl = release?.updaterManifestUrl?.trim() ?? "";
+    if (!release?.canAutoInstall || !manifestUrl) {
+      set({
+        installState: "error",
+        installProgress: null,
+        installError:
+          "In-app installation is not available for this release. Please download the installer from GitHub Releases.",
+      });
+      return false;
+    }
+
+    const seq = ++activeInstallSeq;
+    cleanupActiveInstallListener();
+
+    set({
+      installState: "downloading",
+      installProgress: {
+        phase: "downloading",
+        downloadedBytes: 0,
+        totalBytes: null,
+      },
+      installError: null,
+    });
+
+    let unlisten: UnlistenFn | null = null;
+    try {
+      unlisten = await subscribeTauriEvent(
+        TAURI_EVENTS.UPDATE_PROGRESS,
+        (payload) => {
+          if (seq !== activeInstallSeq) return;
+          set({
+            installState: payload.phase,
+            installProgress: payload,
+            installError: null,
+          });
+        },
+      );
+      if (seq !== activeInstallSeq) {
+        unlisten();
+        return false;
+      }
+      activeInstallUnlisten = unlisten;
+
+      await ipc.appInstallUpdate(manifestUrl);
+
+      if (seq === activeInstallSeq) {
+        set((curr) => ({
+          installState: "restarting",
+          installProgress: {
+            phase: "restarting",
+            downloadedBytes: curr.installProgress?.downloadedBytes ?? 0,
+            totalBytes: curr.installProgress?.totalBytes ?? null,
+          },
+          installError: null,
+        }));
+      }
+      return true;
+    } catch (err) {
+      const message =
+        normalizeIpcError(err).message ||
+        "Couldn't install the update automatically. You can retry or download the installer from GitHub Releases.";
+      if (seq === activeInstallSeq) {
+        set({
+          installState: "error",
+          installError: message,
+        });
+      }
+      return false;
+    } finally {
+      if (activeInstallUnlisten === unlisten) {
+        activeInstallUnlisten = null;
+      }
+      if (unlisten) {
+        try {
+          unlisten();
+        } catch {
+          // Ignore unlisten errors during teardown
+        }
+      }
+    }
+  },
+
+  clearInstallError: () =>
+    set((state) =>
+      state.installState === "error"
+        ? { installState: "idle", installProgress: null, installError: null }
+        : { installError: null },
+    ),
+
   openModal: () => set({ modalOpen: true }),
 
-  closeModal: () => set({ modalOpen: false }),
+  closeModal: () => {
+    if (isUpdateInstallActive(get().installState)) {
+      return;
+    }
+    set({ modalOpen: false });
+  },
 
   dismissBannerForSession: () => set({ bannerDismissedForSession: true }),
 
@@ -366,6 +529,8 @@ export const useUpdateStore = create<UpdateStoreState>((set, get) => ({
   reset: () => {
     inFlightAppInfoPromise = null;
     activeCheckSeq += 1;
+    activeInstallSeq += 1;
+    cleanupActiveInstallListener();
     set({ ...INITIAL_UPDATE_STATE });
   },
 }));

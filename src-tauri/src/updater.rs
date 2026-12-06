@@ -30,8 +30,12 @@ pub const NOTICES_URL: &str =
 
 pub const DEFAULT_MANIFEST_URL: &str =
     "https://github.com/dedding5351/locker/releases/latest/download/latest.json";
+pub const DEFAULT_UPDATER_MANIFEST_URL: &str =
+    "https://github.com/dedding5351/locker/releases/latest/download/updater.json";
 pub const DEFAULT_GITHUB_API_RELEASES_URL: &str =
     "https://api.github.com/repos/dedding5351/locker/releases?per_page=10";
+
+pub const EVENT_UPDATE_PROGRESS: &str = "locker://update-progress";
 
 pub const UPDATE_CHECK_THROTTLE_HOURS: i64 = 24;
 const HTTP_TIMEOUT_SECS: u64 = 10;
@@ -109,6 +113,18 @@ pub struct ReleaseInfo {
     pub is_signed: bool,
     #[serde(default)]
     pub is_prerelease: bool,
+    #[serde(default)]
+    pub can_auto_install: bool,
+    #[serde(default)]
+    pub updater_manifest_url: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct UpdateInstallProgress {
+    pub phase: String,
+    pub downloaded_bytes: u64,
+    pub total_bytes: Option<u64>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -177,6 +193,203 @@ pub fn current_app_build_info() -> AppBuildInfo {
         std::env::consts::ARCH,
         cfg!(debug_assertions),
     )
+}
+
+// ============================================================================
+// In-App Auto-Update Capability & Minisign Pubkey Validation
+// ============================================================================
+
+fn decode_standard_base64(input: &str) -> Option<Vec<u8>> {
+    let bytes = input.as_bytes();
+    if bytes.is_empty() || !bytes.len().is_multiple_of(4) {
+        return None;
+    }
+
+    let val = |b: u8| -> Option<u8> {
+        match b {
+            b'A'..=b'Z' => Some(b - b'A'),
+            b'a'..=b'z' => Some(b - b'a' + 26),
+            b'0'..=b'9' => Some(b - b'0' + 52),
+            b'+' => Some(62),
+            b'/' => Some(63),
+            _ => None,
+        }
+    };
+
+    let mut out = Vec::with_capacity((bytes.len() / 4) * 3);
+    let chunk_count = bytes.len() / 4;
+    for (idx, chunk) in bytes.chunks_exact(4).enumerate() {
+        let is_last = idx + 1 == chunk_count;
+        let a = val(chunk[0])?;
+        let b = val(chunk[1])?;
+        match (chunk[2], chunk[3]) {
+            (b'=', b'=') => {
+                if !is_last {
+                    return None;
+                }
+                out.push((a << 2) | (b >> 4));
+            }
+            (c_byte, b'=') => {
+                if !is_last {
+                    return None;
+                }
+                let c = val(c_byte)?;
+                out.push((a << 2) | (b >> 4));
+                out.push((b << 4) | (c >> 2));
+            }
+            (b'=', _) => return None,
+            (c_byte, d_byte) => {
+                let c = val(c_byte)?;
+                let d = val(d_byte)?;
+                out.push((a << 2) | (b >> 4));
+                out.push((b << 4) | (c >> 2));
+                out.push((c << 6) | d);
+            }
+        }
+    }
+    Some(out)
+}
+
+fn contains_placeholder_marker(s: &str) -> bool {
+    let upper = s.to_ascii_uppercase();
+    upper.contains("PLACEHOLDER")
+        || upper.contains("REPLACE_ME")
+        || upper.contains("REPLACE_WITH")
+        || upper.contains("CHANGEME")
+        || upper.contains("YOUR_")
+        || upper.contains("ED25519_PUBLIC_KEY")
+        || upper.contains("TODO")
+}
+
+/// Validates a Tauri v2 updater public key (base64-encoded minisign `.pub` payload).
+///
+/// Mirrors `tauri-plugin-updater` + `minisign-verify` decoding rules:
+/// - Outer string must be non-empty standard base64 decoding to UTF-8 text (and not a placeholder).
+/// - Line 1 must be a minisign `untrusted comment:` header.
+/// - Line 2 must be standard base64 decoding to exactly 42 bytes:
+///   2-byte Ed25519 algorithm tag (`Ed` or `ED`), 8-byte key ID, and non-zero 32-byte public key.
+pub fn is_valid_updater_pubkey(raw: &str) -> bool {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() || trimmed.starts_with('<') || contains_placeholder_marker(trimmed) {
+        return false;
+    }
+
+    let Some(decoded_bytes) = decode_standard_base64(trimmed) else {
+        return false;
+    };
+    let Ok(decoded_text) = std::str::from_utf8(&decoded_bytes) else {
+        return false;
+    };
+    if contains_placeholder_marker(decoded_text) {
+        return false;
+    }
+
+    let mut lines = decoded_text.lines();
+    let Some(comment_line) = lines.next() else {
+        return false;
+    };
+    if !comment_line.starts_with("untrusted comment:") {
+        return false;
+    }
+
+    let Some(pubkey_line) = lines.next().map(str::trim) else {
+        return false;
+    };
+    if lines.any(|extra| !extra.trim().is_empty()) {
+        return false;
+    }
+
+    let Some(key_bytes) = decode_standard_base64(pubkey_line) else {
+        return false;
+    };
+    if key_bytes.len() != 42 {
+        return false;
+    }
+
+    let alg = (key_bytes[0], key_bytes[1]);
+    if !matches!(alg, (0x45, 0x64) | (0x45, 0x44)) {
+        return false;
+    }
+
+    // Reject degenerate all-zero Ed25519 key material.
+    key_bytes[10..42].iter().any(|&b| b != 0)
+}
+
+/// Reads the configured `plugins.updater.pubkey` from `src-tauri/tauri.conf.json`.
+///
+/// To enable signed 1-click in-app updates, run `pnpm tauri signer generate -w ~/.tauri/locker.key`
+/// and paste the generated base64 public key into `plugins.updater.pubkey` in
+/// `src-tauri/tauri.conf.json`.
+pub fn configured_updater_pubkey() -> Option<String> {
+    const TAURI_CONF: &str = include_str!("../tauri.conf.json");
+    let parsed: serde_json::Value = serde_json::from_str(TAURI_CONF).ok()?;
+    parsed
+        .get("plugins")?
+        .get("updater")?
+        .get("pubkey")?
+        .as_str()
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty())
+}
+
+/// Returns `true` when the given OS / package environment supports in-app updates via
+/// `tauri-plugin-updater` (macOS, Windows, or Linux running inside an AppImage).
+pub fn platform_supports_in_app_update_for(os: &str, has_appimage_env: bool) -> bool {
+    match os {
+        "macos" | "windows" => true,
+        "linux" => has_appimage_env,
+        _ => false,
+    }
+}
+
+/// Returns `true` when the currently running OS / package environment supports in-app updates.
+pub fn current_platform_supports_in_app_update() -> bool {
+    let has_appimage = std::env::var_os("APPIMAGE")
+        .map(|v| !v.is_empty())
+        .unwrap_or(false);
+    platform_supports_in_app_update_for(std::env::consts::OS, has_appimage)
+}
+
+/// Computes whether Locker can perform a signed 1-click in-app update for a release.
+///
+/// Returns `true` ONLY when:
+/// - running a release build (`!is_debug`),
+/// - a valid Ed25519 minisign updater public key is configured,
+/// - a trusted `updater.json` manifest URL is present for the release, and
+/// - the current OS / packaging format supports in-app replacement.
+pub fn compute_can_auto_install(
+    is_debug: bool,
+    updater_pubkey: Option<&str>,
+    updater_manifest_url: Option<&str>,
+    os: &str,
+    has_appimage_env: bool,
+) -> bool {
+    if is_debug {
+        return false;
+    }
+    if !updater_pubkey.is_some_and(is_valid_updater_pubkey) {
+        return false;
+    }
+    if !updater_manifest_url.is_some_and(is_allowed_updater_manifest_url) {
+        return false;
+    }
+    platform_supports_in_app_update_for(os, has_appimage_env)
+}
+
+fn os_from_platform_key(platform_key: &str) -> String {
+    if platform_key.starts_with("darwin-") {
+        "macos".to_string()
+    } else if platform_key.starts_with("windows-") {
+        "windows".to_string()
+    } else if platform_key.starts_with("linux-") {
+        "linux".to_string()
+    } else {
+        platform_key
+            .split('-')
+            .next()
+            .unwrap_or("unknown")
+            .to_string()
+    }
 }
 
 // ============================================================================
@@ -476,6 +689,79 @@ fn canonical_release_tag_url(tag_name: &str) -> String {
     validate_release_url(&candidate).unwrap_or_else(|| RELEASES_URL.to_string())
 }
 
+/// Strictly validates a Tauri `updater.json` manifest endpoint URL.
+///
+/// Accepts ONLY `https://github.com/dedding5351/locker/releases/.../updater.json`:
+/// - `https://github.com/dedding5351/locker/releases/latest/download/updater.json`
+/// - `https://github.com/dedding5351/locker/releases/download/<tag>/updater.json`
+///
+/// Rejects HTTP, non-443 ports, credentials, traversal segments, query strings, fragments,
+/// untrusted hosts/repos, and any filename other than `updater.json`.
+pub fn validate_updater_manifest_url(raw: &str) -> Option<String> {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() || trimmed.contains('\\') || trimmed.chars().any(|c| c.is_control()) {
+        return None;
+    }
+
+    let url = Url::parse(trimmed).ok()?;
+    if url.scheme() != "https" {
+        return None;
+    }
+    if !url.username().is_empty() || url.password().is_some() {
+        return None;
+    }
+    if !matches!(url.port(), None | Some(443)) {
+        return None;
+    }
+    if url.query().is_some() || url.fragment().is_some() {
+        return None;
+    }
+    if has_traversal_segment(&url) {
+        return None;
+    }
+
+    let host = url.host_str()?.to_ascii_lowercase();
+    if host != "github.com" {
+        return None;
+    }
+
+    let segments: Vec<&str> = url.path_segments()?.collect();
+    if segments.len() != 6 {
+        return None;
+    }
+    if !segments[0].eq_ignore_ascii_case(GITHUB_REPO_OWNER)
+        || !segments[1].eq_ignore_ascii_case(GITHUB_REPO_NAME)
+        || segments[2] != "releases"
+        || segments[5] != "updater.json"
+    {
+        return None;
+    }
+
+    let valid_release_subpath = (segments[3] == "latest" && segments[4] == "download")
+        || (segments[3] == "download" && !segments[4].is_empty());
+    if !valid_release_subpath {
+        return None;
+    }
+
+    Some(url.to_string())
+}
+
+/// Returns `true` iff `raw` is a trusted Locker GitHub Releases `updater.json` URL.
+pub fn is_allowed_updater_manifest_url(raw: &str) -> bool {
+    validate_updater_manifest_url(raw).is_some()
+}
+
+/// Constructs the canonical `updater.json` download URL for a specific release tag.
+pub fn canonical_updater_manifest_url(tag_name: &str) -> Option<String> {
+    let trimmed = tag_name.trim();
+    if trimmed.is_empty() {
+        return None;
+    }
+    let encoded_tag = utf8_percent_encode(trimmed, TAG_SEGMENT_ENCODE_SET).to_string();
+    let candidate = format!("{RELEASES_URL}/download/{encoded_tag}/updater.json");
+    validate_updater_manifest_url(&candidate)
+}
+
 // ============================================================================
 // Upstream Response Schemas (Static Manifest + GitHub Releases API Fallback)
 // ============================================================================
@@ -503,6 +789,13 @@ struct LatestManifest {
     release_url: Option<String>,
     #[serde(default, alias = "checksums_url")]
     checksums_url: Option<String>,
+    #[serde(
+        default,
+        alias = "updater_url",
+        alias = "updaterManifestUrl",
+        alias = "updater_manifest_url"
+    )]
+    updater_url: Option<String>,
     #[serde(default, alias = "is_signed")]
     is_signed: Option<bool>,
     #[serde(default, alias = "is_prerelease", alias = "prerelease")]
@@ -640,7 +933,10 @@ fn build_manifest_asset(
     })
 }
 
-fn parse_manifest_release(bytes: &[u8], platform_key: &str) -> Result<ReleaseInfo, String> {
+fn parse_manifest_release_with_meta(
+    bytes: &[u8],
+    platform_key: &str,
+) -> Result<(ReleaseInfo, bool), String> {
     let manifest: LatestManifest = serde_json::from_slice(bytes)
         .map_err(|_| "Release manifest could not be parsed.".to_string())?;
 
@@ -660,6 +956,9 @@ fn parse_manifest_release(bytes: &[u8], platform_key: &str) -> Result<ReleaseInf
         .unwrap_or_else(|| canonical_release_tag_url(&tag_name));
     let checksums_url =
         clean_opt_string(manifest.checksums_url).and_then(|u| validate_release_url(&u));
+    let raw_updater_url = clean_opt_string(manifest.updater_url);
+    let had_explicit_updater_url = raw_updater_url.is_some();
+    let updater_manifest_url = raw_updater_url.and_then(|u| validate_updater_manifest_url(&u));
     let is_signed = manifest.is_signed.unwrap_or(false);
     let is_prerelease =
         manifest.is_prerelease.unwrap_or(false) || is_prerelease_version(&normalized_version);
@@ -692,19 +991,28 @@ fn parse_manifest_release(bytes: &[u8], platform_key: &str) -> Result<ReleaseInf
             (None, Vec::new())
         };
 
-    Ok(ReleaseInfo {
-        version: normalized_version,
-        tag_name,
-        name,
-        published_at,
-        notes,
-        release_url,
-        checksums_url,
-        recommended_asset,
-        alternate_assets,
-        is_signed,
-        is_prerelease,
-    })
+    Ok((
+        ReleaseInfo {
+            version: normalized_version,
+            tag_name,
+            name,
+            published_at,
+            notes,
+            release_url,
+            checksums_url,
+            recommended_asset,
+            alternate_assets,
+            is_signed,
+            is_prerelease,
+            can_auto_install: false,
+            updater_manifest_url,
+        },
+        had_explicit_updater_url,
+    ))
+}
+
+fn parse_manifest_release(bytes: &[u8], platform_key: &str) -> Result<ReleaseInfo, String> {
+    parse_manifest_release_with_meta(bytes, platform_key).map(|(release, _)| release)
 }
 
 struct SuffixRule {
@@ -789,6 +1097,20 @@ fn parse_github_release_entry(
         .find(|a| a.name.trim().eq_ignore_ascii_case("SHA256SUMS.txt"))
         .and_then(|a| validate_release_url(&a.browser_download_url));
 
+    let updater_manifest_url = gh
+        .assets
+        .iter()
+        .find(|a| a.name.trim().eq_ignore_ascii_case("updater.json"))
+        .and_then(|a| {
+            validate_updater_manifest_url(&a.browser_download_url).or_else(|| {
+                if is_allowed_release_or_download_url(&a.browser_download_url) {
+                    canonical_updater_manifest_url(&tag_name)
+                } else {
+                    None
+                }
+            })
+        });
+
     let manifest_asset_url = gh
         .assets
         .iter()
@@ -849,6 +1171,8 @@ fn parse_github_release_entry(
             alternate_assets,
             is_signed: false,
             is_prerelease,
+            can_auto_install: false,
+            updater_manifest_url,
         },
         semver,
         prerelease: gh.prerelease,
@@ -1066,19 +1390,36 @@ pub struct UpdaterConfig {
     pub manifest_url: String,
     pub github_api_url: String,
     pub now: DateTime<Utc>,
+    pub is_debug: bool,
+    pub os: String,
+    pub has_appimage_env: bool,
+    pub updater_pubkey: Option<String>,
     allow_loopback_http: bool,
 }
 
 impl UpdaterConfig {
     /// Production configuration pointing exclusively to Locker's GitHub Releases HTTPS endpoints.
     pub fn production() -> Self {
+        Self::production_with_pubkey(configured_updater_pubkey())
+    }
+
+    /// Production configuration using an explicitly resolved updater public key (e.g. from Tauri's
+    /// active runtime plugin config).
+    pub fn production_with_pubkey(updater_pubkey: Option<String>) -> Self {
         let info = current_app_build_info();
+        let has_appimage_env = std::env::var_os("APPIMAGE")
+            .map(|v| !v.is_empty())
+            .unwrap_or(false);
         Self {
             current_version: info.version,
             platform_key: info.platform_key,
             manifest_url: DEFAULT_MANIFEST_URL.to_string(),
             github_api_url: DEFAULT_GITHUB_API_RELEASES_URL.to_string(),
             now: Utc::now(),
+            is_debug: info.is_debug,
+            os: info.os,
+            has_appimage_env,
+            updater_pubkey,
             allow_loopback_http: false,
         }
     }
@@ -1093,12 +1434,18 @@ impl UpdaterConfig {
         github_api_url: impl Into<String>,
         now: DateTime<Utc>,
     ) -> Self {
+        let platform_key = platform_key.into();
+        let os = os_from_platform_key(&platform_key);
         Self {
             current_version: current_version.into(),
-            platform_key: platform_key.into(),
+            platform_key,
             manifest_url: manifest_url.into(),
             github_api_url: github_api_url.into(),
             now,
+            is_debug: cfg!(debug_assertions),
+            os,
+            has_appimage_env: false,
+            updater_pubkey: None,
             allow_loopback_http: true,
         }
     }
@@ -1234,14 +1581,22 @@ pub async fn check_for_updates(
                             .await
                             {
                                 FetchOutcome::Ok(manifest_bytes) => {
-                                    if let Ok(mut manifest_release) = parse_manifest_release(
-                                        &manifest_bytes,
-                                        &config.platform_key,
-                                    ) {
+                                    if let Ok((mut manifest_release, had_explicit_updater_url)) =
+                                        parse_manifest_release_with_meta(
+                                            &manifest_bytes,
+                                            &config.platform_key,
+                                        )
+                                    {
                                         manifest_release.is_prerelease = manifest_release
                                             .is_prerelease
                                             || parsed.prerelease
                                             || parsed.release.is_prerelease;
+                                        if !had_explicit_updater_url
+                                            && manifest_release.updater_manifest_url.is_none()
+                                        {
+                                            manifest_release.updater_manifest_url =
+                                                parsed.release.updater_manifest_url.clone();
+                                        }
                                         resolved =
                                             Some((UpdateCheckSource::Manifest, manifest_release));
                                     }
@@ -1396,8 +1751,16 @@ pub async fn check_for_updates(
         tracing::warn!(error = %err, "Failed to persist last_update_check_at timestamp");
     }
 
+    let mut release = release;
     let has_newer = is_newer_version(&config.current_version, &release.version);
     if has_newer {
+        release.can_auto_install = compute_can_auto_install(
+            config.is_debug,
+            config.updater_pubkey.as_deref(),
+            release.updater_manifest_url.as_deref(),
+            &config.os,
+            config.has_appimage_env,
+        );
         Ok(UpdateCheckResult {
             status: UpdateCheckStatus::UpdateAvailable,
             current_version: config.current_version.clone(),
@@ -2498,6 +2861,8 @@ mod tests {
         );
         assert_eq!(v["release"]["isSigned"], false);
         assert_eq!(v["release"]["isPrerelease"], false);
+        assert_eq!(v["release"]["canAutoInstall"], false);
+        assert!(v["release"]["updaterManifestUrl"].is_null());
         assert_eq!(
             v["release"]["recommendedAsset"]["filename"],
             "Locker_0.2.0_x64-setup.exe"
@@ -2509,5 +2874,519 @@ mod tests {
             "Locker_0.2.0_x64_en-US.msi"
         );
         assert_eq!(v["release"]["alternateAssets"][0]["recommended"], false);
+    }
+
+    fn encode_test_base64(input: &[u8]) -> String {
+        const TABLE: &[u8; 64] =
+            b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+        let mut out = String::with_capacity(input.len().div_ceil(3) * 4);
+        for chunk in input.chunks(3) {
+            let b0 = chunk[0];
+            let b1 = if chunk.len() > 1 { chunk[1] } else { 0 };
+            let b2 = if chunk.len() > 2 { chunk[2] } else { 0 };
+            out.push(TABLE[(b0 >> 2) as usize] as char);
+            out.push(TABLE[(((b0 & 0x03) << 4) | (b1 >> 4)) as usize] as char);
+            if chunk.len() > 1 {
+                out.push(TABLE[(((b1 & 0x0f) << 2) | (b2 >> 6)) as usize] as char);
+            } else {
+                out.push('=');
+            }
+            if chunk.len() > 2 {
+                out.push(TABLE[(b2 & 0x3f) as usize] as char);
+            } else {
+                out.push('=');
+            }
+        }
+        out
+    }
+
+    fn sample_valid_minisign_pubkey() -> String {
+        let pub_file = concat!(
+            "untrusted comment: minisign public key: F9B4A1C2D3E4F506\n",
+            "RWQf6LRCGA9i53mlYecO4IzT51TGPpvWucNSCh1CBM0QTaLn73Y7GFO3\n"
+        );
+        encode_test_base64(pub_file.as_bytes())
+    }
+
+    #[test]
+    fn updater_manifest_url_allowlist_validates_strict_github_release_paths() {
+        for allowed in [
+            "https://github.com/dedding5351/locker/releases/latest/download/updater.json",
+            "https://github.com/dedding5351/locker/releases/download/v0.2.0/updater.json",
+            "https://github.com/dedding5351/locker/releases/download/v0.2.0-beta.1/updater.json",
+            "https://github.com/dedding5351/locker/releases/download/v0.2.0%2Bbuild.1/updater.json",
+            "https://GitHub.com/Dedding5351/Locker/releases/download/v0.2.0/updater.json",
+        ] {
+            assert!(
+                is_allowed_updater_manifest_url(allowed),
+                "expected allowed updater manifest URL: {allowed}"
+            );
+        }
+
+        for blocked in [
+            "http://github.com/dedding5351/locker/releases/latest/download/updater.json",
+            "http://github.com/dedding5351/locker/releases/download/v0.2.0/updater.json",
+            "https://evil.example.com/dedding5351/locker/releases/latest/download/updater.json",
+            "https://github.com.evil.example/dedding5351/locker/releases/download/v0.2.0/updater.json",
+            "https://objects.githubusercontent.com/dedding5351/locker/releases/download/v0.2.0/updater.json",
+            "https://release-assets.githubusercontent.com/github-production-release-asset/updater.json",
+            "https://api.github.com/repos/dedding5351/locker/releases/latest/download/updater.json",
+            "https://raw.githubusercontent.com/dedding5351/locker/main/updater.json",
+            "https://github.com/other/locker/releases/download/v0.2.0/updater.json",
+            "https://github.com/dedding5351/locker-evil/releases/download/v0.2.0/updater.json",
+            "https://github.com/dedding5351/locker/releases/download/v0.2.0/latest.json",
+            "https://github.com/dedding5351/locker/releases/download/v0.2.0/updater.json.exe",
+            "https://github.com/dedding5351/locker/releases/download/v0.2.0/UPDATER.JSON",
+            "https://github.com/dedding5351/locker/releases/tag/v0.2.0/updater.json",
+            "https://github.com/dedding5351/locker/releases/download//updater.json",
+            "https://github.com/dedding5351/locker/releases/download/v0.2.0/sub/updater.json",
+            "https://github.com/dedding5351/locker/releases/updater.json",
+            "https://github.com/dedding5351/locker/releases/download/%2e%2e/updater.json",
+            "https://github.com/dedding5351/locker/releases/download/../updater.json",
+            "https://github.com/dedding5351/locker/releases/download/./updater.json",
+            "https://github.com/dedding5351/locker/releases/download/v0.2.0/updater.json?foo=bar",
+            "https://github.com/dedding5351/locker/releases/download/v0.2.0/updater.json#frag",
+            "https://user:pass@github.com/dedding5351/locker/releases/download/v0.2.0/updater.json",
+            "https://github.com:8443/dedding5351/locker/releases/download/v0.2.0/updater.json",
+            "javascript:alert(1)",
+            "file:///tmp/updater.json",
+            "",
+            "   ",
+        ] {
+            assert!(
+                !is_allowed_updater_manifest_url(blocked),
+                "expected blocked updater manifest URL: {blocked}"
+            );
+        }
+
+        assert_eq!(
+            canonical_updater_manifest_url("v0.2.0").as_deref(),
+            Some("https://github.com/dedding5351/locker/releases/download/v0.2.0/updater.json")
+        );
+        assert_eq!(
+            canonical_updater_manifest_url("v0.2.0-beta.1").as_deref(),
+            Some(
+                "https://github.com/dedding5351/locker/releases/download/v0.2.0-beta.1/updater.json"
+            )
+        );
+        assert!(canonical_updater_manifest_url("").is_none());
+        assert!(canonical_updater_manifest_url("   ").is_none());
+        assert!(canonical_updater_manifest_url("..").is_none());
+    }
+
+    #[test]
+    fn updater_pubkey_validator_accepts_valid_minisign_and_rejects_placeholders_and_malformed() {
+        let valid_ed = sample_valid_minisign_pubkey();
+        assert!(is_valid_updater_pubkey(&valid_ed));
+
+        // Prehashed algorithm tag ("ED" = 0x45, 0x44) with non-zero 32-byte key
+        let mut raw_prehashed = vec![0x45u8, 0x44];
+        raw_prehashed.extend_from_slice(&[1, 2, 3, 4, 5, 6, 7, 8]);
+        raw_prehashed.extend_from_slice(&[0xAB; 32]);
+        let valid_prehashed = encode_test_base64(
+            format!(
+                "untrusted comment: minisign public key: 0102030405060708\n{}\n",
+                encode_test_base64(&raw_prehashed)
+            )
+            .as_bytes(),
+        );
+        assert!(is_valid_updater_pubkey(&valid_prehashed));
+
+        // All-zero 32-byte Ed25519 key must be rejected
+        let mut raw_zero_key = vec![0x45u8, 0x64];
+        raw_zero_key.extend_from_slice(&[1, 2, 3, 4, 5, 6, 7, 8]);
+        raw_zero_key.extend_from_slice(&[0u8; 32]);
+        let zero_key_pub = encode_test_base64(
+            format!(
+                "untrusted comment: minisign public key: 0102030405060708\n{}\n",
+                encode_test_base64(&raw_zero_key)
+            )
+            .as_bytes(),
+        );
+        assert!(!is_valid_updater_pubkey(&zero_key_pub));
+
+        // Wrong algorithm tag
+        let mut raw_bad_alg = vec![0x00u8, 0x00];
+        raw_bad_alg.extend_from_slice(&[1, 2, 3, 4, 5, 6, 7, 8]);
+        raw_bad_alg.extend_from_slice(&[0xCD; 32]);
+        let bad_alg_pub = encode_test_base64(
+            format!(
+                "untrusted comment: minisign public key: 0102030405060708\n{}\n",
+                encode_test_base64(&raw_bad_alg)
+            )
+            .as_bytes(),
+        );
+        assert!(!is_valid_updater_pubkey(&bad_alg_pub));
+
+        // Wrong raw key length (41 bytes instead of 42)
+        let mut raw_short = vec![0x45u8, 0x64];
+        raw_short.extend_from_slice(&[0x11; 39]);
+        let short_pub = encode_test_base64(
+            format!(
+                "untrusted comment: minisign public key: short\n{}\n",
+                encode_test_base64(&raw_short)
+            )
+            .as_bytes(),
+        );
+        assert!(!is_valid_updater_pubkey(&short_pub));
+
+        // Placeholder marker inside decoded comment
+        let placeholder_comment = encode_test_base64(
+            b"untrusted comment: PLACEHOLDER key\nRWQf6LRCGA9i53mlYecO4IzT51TGPpvWucNSCh1CBM0QTaLn73Y7GFO3\n",
+        );
+        assert!(!is_valid_updater_pubkey(&placeholder_comment));
+
+        // Missing untrusted comment header
+        let no_comment = encode_test_base64(
+            b"not a comment\nRWQf6LRCGA9i53mlYecO4IzT51TGPpvWucNSCh1CBM0QTaLn73Y7GFO3\n",
+        );
+        assert!(!is_valid_updater_pubkey(&no_comment));
+
+        // Extra unexpected third line
+        let extra_line = encode_test_base64(
+            b"untrusted comment: minisign public key: test\nRWQf6LRCGA9i53mlYecO4IzT51TGPpvWucNSCh1CBM0QTaLn73Y7GFO3\nextra\n",
+        );
+        assert!(!is_valid_updater_pubkey(&extra_line));
+
+        // Non-UTF8 base64 payload
+        let non_utf8 = encode_test_base64(&[0xFF, 0xFE, 0xFD, 0xFC]);
+        assert!(!is_valid_updater_pubkey(&non_utf8));
+
+        for bad in [
+            "",
+            "   ",
+            "<ED25519_PUBLIC_KEY>",
+            "REPLACE_WITH_ED25519_PUBLIC_KEY",
+            "PLACEHOLDER",
+            "not-valid-base64!!!",
+            "untrusted comment: raw non-base64\nRWQf6LRCGA9i53mlYecO4IzT51TGPpvWucNSCh1CBM0QTaLn73Y7GFO3",
+        ] {
+            assert!(!is_valid_updater_pubkey(bad), "expected invalid pubkey: {bad}");
+        }
+
+        // Checked-in tauri.conf.json must parse cleanly without panicking.
+        let _ = configured_updater_pubkey();
+    }
+
+    #[test]
+    fn can_auto_install_enforces_release_build_pubkey_manifest_url_and_platform_matrix() {
+        let valid_pubkey = sample_valid_minisign_pubkey();
+        let valid_url =
+            "https://github.com/dedding5351/locker/releases/download/v0.2.0/updater.json";
+
+        // Release + valid pubkey + valid updater.json + supported platforms -> true
+        assert!(compute_can_auto_install(
+            false,
+            Some(&valid_pubkey),
+            Some(valid_url),
+            "macos",
+            false,
+        ));
+        assert!(compute_can_auto_install(
+            false,
+            Some(&valid_pubkey),
+            Some(valid_url),
+            "windows",
+            false,
+        ));
+        assert!(compute_can_auto_install(
+            false,
+            Some(&valid_pubkey),
+            Some(valid_url),
+            "linux",
+            true,
+        ));
+
+        // Linux without APPIMAGE (e.g. .deb / .rpm) -> false
+        assert!(!compute_can_auto_install(
+            false,
+            Some(&valid_pubkey),
+            Some(valid_url),
+            "linux",
+            false,
+        ));
+
+        // Unsupported OS -> false
+        assert!(!compute_can_auto_install(
+            false,
+            Some(&valid_pubkey),
+            Some(valid_url),
+            "freebsd",
+            true,
+        ));
+
+        // Debug build -> always false even when everything else is valid
+        assert!(!compute_can_auto_install(
+            true,
+            Some(&valid_pubkey),
+            Some(valid_url),
+            "macos",
+            false,
+        ));
+
+        // Missing or invalid/placeholder pubkey -> false
+        assert!(!compute_can_auto_install(
+            false,
+            None,
+            Some(valid_url),
+            "macos",
+            false,
+        ));
+        assert!(!compute_can_auto_install(
+            false,
+            Some(""),
+            Some(valid_url),
+            "macos",
+            false,
+        ));
+        assert!(!compute_can_auto_install(
+            false,
+            Some("<ED25519_PUBLIC_KEY>"),
+            Some(valid_url),
+            "macos",
+            false,
+        ));
+
+        // Missing or untrusted updater_manifest_url -> false
+        assert!(!compute_can_auto_install(
+            false,
+            Some(&valid_pubkey),
+            None,
+            "macos",
+            false,
+        ));
+        assert!(!compute_can_auto_install(
+            false,
+            Some(&valid_pubkey),
+            Some("https://evil.example.com/updater.json"),
+            "macos",
+            false,
+        ));
+        assert!(!compute_can_auto_install(
+            false,
+            Some(&valid_pubkey),
+            Some("https://github.com/dedding5351/locker/releases/download/v0.2.0/latest.json"),
+            "macos",
+            false,
+        ));
+    }
+
+    #[tokio::test]
+    async fn backward_compatible_latest_json_and_updater_url_resolution() {
+        let valid_pubkey = sample_valid_minisign_pubkey();
+        let db = Database::open_in_memory().expect("db");
+        let now = Utc.with_ymd_and_hms(2026, 12, 5, 18, 0, 0).unwrap();
+
+        // 1. Legacy v0.1.3 latest.json WITHOUT updaterUrl -> parses cleanly, canAutoInstall = false
+        let legacy_manifest = json!({
+            "schemaVersion": 1,
+            "version": "0.2.0",
+            "tagName": "v0.2.0",
+            "name": "Locker v0.2.0",
+            "pubDate": "2026-12-05T10:00:00Z",
+            "notes": "Legacy manifest notes",
+            "releaseUrl": "https://github.com/dedding5351/locker/releases/tag/v0.2.0",
+            "checksumsUrl": "https://github.com/dedding5351/locker/releases/download/v0.2.0/SHA256SUMS.txt",
+            "isSigned": false,
+            "platforms": {
+                "darwin-aarch64": {
+                    "url": "https://github.com/dedding5351/locker/releases/download/v0.2.0/Locker_0.2.0_aarch64.dmg",
+                    "filename": "Locker_0.2.0_aarch64.dmg"
+                }
+            }
+        });
+        let legacy_state = Arc::new(MockReleaseServerState {
+            manifest_status: AxumStatus::OK,
+            manifest_body: legacy_manifest.to_string(),
+            manifest_redirect: None,
+            github_api_status: AxumStatus::NOT_FOUND,
+            github_api_body: "{}".into(),
+            requests: Mutex::new(Vec::new()),
+            hit_count: AtomicUsize::new(0),
+            send_set_cookie: false,
+        });
+        let legacy_base = spawn_mock_server(legacy_state).await;
+        let mut legacy_cfg = UpdaterConfig::for_loopback_test(
+            "0.1.3",
+            "darwin-aarch64",
+            format!("{legacy_base}/latest.json"),
+            format!("{legacy_base}/api/releases"),
+            now,
+        );
+        legacy_cfg.is_debug = false;
+        legacy_cfg.updater_pubkey = Some(valid_pubkey.clone());
+
+        let legacy_res = check_for_updates(&db, true, &legacy_cfg)
+            .await
+            .expect("legacy check");
+        let legacy_rel = legacy_res.release.expect("legacy release");
+        assert!(legacy_rel.updater_manifest_url.is_none());
+        assert!(!legacy_rel.can_auto_install);
+
+        // 2. Modern latest.json WITH trusted updaterUrl -> canAutoInstall = true on release macOS
+        let modern_manifest = json!({
+            "schemaVersion": 1,
+            "version": "0.2.0",
+            "tagName": "v0.2.0",
+            "updaterUrl": "https://github.com/dedding5351/locker/releases/download/v0.2.0/updater.json",
+            "platforms": {
+                "darwin-aarch64": {
+                    "url": "https://github.com/dedding5351/locker/releases/download/v0.2.0/Locker_0.2.0_aarch64.dmg",
+                    "filename": "Locker_0.2.0_aarch64.dmg"
+                }
+            }
+        });
+        let modern_state = Arc::new(MockReleaseServerState {
+            manifest_status: AxumStatus::OK,
+            manifest_body: modern_manifest.to_string(),
+            manifest_redirect: None,
+            github_api_status: AxumStatus::NOT_FOUND,
+            github_api_body: "{}".into(),
+            requests: Mutex::new(Vec::new()),
+            hit_count: AtomicUsize::new(0),
+            send_set_cookie: false,
+        });
+        let modern_base = spawn_mock_server(modern_state).await;
+        let mut modern_cfg = UpdaterConfig::for_loopback_test(
+            "0.1.3",
+            "darwin-aarch64",
+            format!("{modern_base}/latest.json"),
+            format!("{modern_base}/api/releases"),
+            now,
+        );
+        modern_cfg.is_debug = false;
+        modern_cfg.updater_pubkey = Some(valid_pubkey.clone());
+
+        let modern_res = check_for_updates(&db, true, &modern_cfg)
+            .await
+            .expect("modern check");
+        let modern_rel = modern_res.release.expect("modern release");
+        assert_eq!(
+            modern_rel.updater_manifest_url.as_deref(),
+            Some("https://github.com/dedding5351/locker/releases/download/v0.2.0/updater.json")
+        );
+        assert!(modern_rel.can_auto_install);
+
+        // Same manifest in debug build -> updater_manifest_url still populated, but canAutoInstall = false
+        modern_cfg.is_debug = true;
+        let debug_res = check_for_updates(&db, true, &modern_cfg)
+            .await
+            .expect("debug check");
+        let debug_rel = debug_res.release.expect("debug release");
+        assert_eq!(
+            debug_rel.updater_manifest_url.as_deref(),
+            Some("https://github.com/dedding5351/locker/releases/download/v0.2.0/updater.json")
+        );
+        assert!(!debug_rel.can_auto_install);
+
+        // 3. Manifest with untrusted updaterUrl -> dropped to None and canAutoInstall = false
+        let evil_manifest = json!({
+            "version": "0.2.0",
+            "tagName": "v0.2.0",
+            "updaterUrl": "https://evil.example.com/dedding5351/locker/releases/download/v0.2.0/updater.json",
+            "platforms": {}
+        });
+        let evil_parsed =
+            parse_manifest_release(evil_manifest.to_string().as_bytes(), "darwin-aarch64")
+                .expect("parse evil manifest");
+        assert!(evil_parsed.updater_manifest_url.is_none());
+        assert!(!evil_parsed.can_auto_install);
+
+        // 4. GitHub Releases API release WITH updater.json asset -> populates updaterManifestUrl
+        //    and propagates it even when latest.json enrichment omits updaterUrl
+        let gh_with_updater = json!([
+            {
+                "tag_name": "v0.2.0",
+                "name": "Locker v0.2.0",
+                "draft": false,
+                "prerelease": false,
+                "assets": [
+                    {
+                        "name": "latest.json",
+                        "browser_download_url": format!("{legacy_base}/latest.json"),
+                        "size": 512
+                    },
+                    {
+                        "name": "updater.json",
+                        "browser_download_url": "https://github.com/dedding5351/locker/releases/download/v0.2.0/updater.json",
+                        "size": 1024
+                    },
+                    {
+                        "name": "Locker_0.2.0_amd64.AppImage",
+                        "browser_download_url": "https://github.com/dedding5351/locker/releases/download/v0.2.0/Locker_0.2.0_amd64.AppImage",
+                        "size": 25000000
+                    }
+                ]
+            }
+        ]);
+        let gh_state = Arc::new(MockReleaseServerState {
+            manifest_status: AxumStatus::NOT_FOUND,
+            manifest_body: "Not Found".into(),
+            manifest_redirect: None,
+            github_api_status: AxumStatus::OK,
+            github_api_body: gh_with_updater.to_string(),
+            requests: Mutex::new(Vec::new()),
+            hit_count: AtomicUsize::new(0),
+            send_set_cookie: false,
+        });
+        let gh_base = spawn_mock_server(gh_state).await;
+        let mut linux_appimage_cfg = UpdaterConfig::for_loopback_test(
+            "0.1.3",
+            "linux-x86_64",
+            format!("{gh_base}/latest.json"),
+            format!("{gh_base}/api/releases"),
+            now,
+        );
+        linux_appimage_cfg.is_debug = false;
+        linux_appimage_cfg.has_appimage_env = true;
+        linux_appimage_cfg.updater_pubkey = Some(valid_pubkey.clone());
+
+        let linux_res = check_for_updates(&db, true, &linux_appimage_cfg)
+            .await
+            .expect("linux appimage check");
+        assert_eq!(linux_res.source, UpdateCheckSource::Manifest);
+        let linux_rel = linux_res.release.expect("linux release");
+        assert_eq!(
+            linux_rel.updater_manifest_url.as_deref(),
+            Some("https://github.com/dedding5351/locker/releases/download/v0.2.0/updater.json")
+        );
+        assert!(linux_rel.can_auto_install);
+
+        // Without APPIMAGE env on Linux -> canAutoInstall = false
+        linux_appimage_cfg.has_appimage_env = false;
+        let linux_deb_res = check_for_updates(&db, true, &linux_appimage_cfg)
+            .await
+            .expect("linux deb check");
+        assert!(!linux_deb_res.release.unwrap().can_auto_install);
+
+        // 5. Verify serde backward compatibility + UpdateInstallProgress camelCase contract
+        let legacy_release_json = json!({
+            "version": "0.2.0",
+            "tagName": "v0.2.0",
+            "name": "Locker v0.2.0",
+            "publishedAt": null,
+            "notes": "",
+            "releaseUrl": "https://github.com/dedding5351/locker/releases/tag/v0.2.0",
+            "checksumsUrl": null,
+            "recommendedAsset": null,
+            "alternateAssets": [],
+            "isSigned": false
+        });
+        let decoded_legacy: ReleaseInfo =
+            serde_json::from_value(legacy_release_json).expect("deserialize legacy ReleaseInfo");
+        assert!(!decoded_legacy.can_auto_install);
+        assert!(decoded_legacy.updater_manifest_url.is_none());
+
+        let progress = UpdateInstallProgress {
+            phase: "downloading".to_string(),
+            downloaded_bytes: 1_048_576,
+            total_bytes: Some(14_680_064),
+        };
+        let progress_json =
+            serde_json::to_value(&progress).expect("serialize UpdateInstallProgress");
+        assert_eq!(EVENT_UPDATE_PROGRESS, "locker://update-progress");
+        assert_eq!(progress_json["phase"], "downloading");
+        assert_eq!(progress_json["downloadedBytes"], 1_048_576);
+        assert_eq!(progress_json["totalBytes"], 14_680_064);
     }
 }

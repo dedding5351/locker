@@ -153,9 +153,10 @@
               <a
                 class="primary-download-btn"
                 data-primary-download
-                href="https://github.com/dedding5351/locker/releases/download/v0.1.3/Locker_0.1.3_aarch64.dmg"
+                data-hero-download
+                href="#download"
               >
-                <span data-primary-download-label>Download for Mac</span>
+                <span data-primary-download-label>Install for Mac</span>
               </a>
               <p class="hero-trust-line">
                 View-only &middot; Saved on your laptop &middot; Free for students
@@ -1049,11 +1050,31 @@
             Free for Mac, Windows, and Linux. Open the app and explore sample classes right away before you even sign in.
           </p>
 
-          <div class="closing-cta-group">
+          <div class="closing-mac-install" data-closing-mac-install>
+            <div class="mac-install-inline-shell">
+              <div data-mac-install-mount="inline"></div>
+            </div>
+            <p class="cta-subline closing-other-platforms">
+              Also available for:
+              <a
+                data-dl-link="winExe"
+                href="https://github.com/dedding5351/locker/releases/download/v0.1.4/Locker_0.1.4_x64-setup.exe"
+                >Windows</a
+              >
+              &middot;
+              <a
+                data-dl-link="linuxAppImage"
+                href="https://github.com/dedding5351/locker/releases/download/v0.1.4/Locker_0.1.4_amd64.AppImage"
+                >Linux</a
+              >
+            </p>
+          </div>
+
+          <div class="closing-cta-group" data-closing-direct-cta hidden>
             <a
               class="primary-download-btn"
               data-primary-download
-              href="https://github.com/dedding5351/locker/releases/download/v0.1.3/Locker_0.1.3_aarch64.dmg"
+              href="https://github.com/dedding5351/locker/releases/download/v0.1.4/Locker_0.1.4_aarch64.dmg"
             >
               <span data-primary-download-label>Download for Mac</span>
             </a>
@@ -1062,60 +1083,55 @@
               Other platforms:
               <a
                 data-dl-link="macArm"
-                href="https://github.com/dedding5351/locker/releases/download/v0.1.3/Locker_0.1.3_aarch64.dmg"
+                href="https://github.com/dedding5351/locker/releases/download/v0.1.4/Locker_0.1.4_aarch64.dmg"
                 >Mac (Apple Silicon)</a
               >
               &middot;
               <a
                 data-dl-link="macIntel"
-                href="https://github.com/dedding5351/locker/releases/download/v0.1.3/Locker_0.1.3_x64.dmg"
+                href="https://github.com/dedding5351/locker/releases/download/v0.1.4/Locker_0.1.4_x64.dmg"
                 >Mac (Intel)</a
               >
               &middot;
               <a
                 data-dl-link="winExe"
-                href="https://github.com/dedding5351/locker/releases/download/v0.1.3/Locker_0.1.3_x64-setup.exe"
+                href="https://github.com/dedding5351/locker/releases/download/v0.1.4/Locker_0.1.4_x64-setup.exe"
                 >Windows</a
               >
               &middot;
               <a
                 data-dl-link="linuxAppImage"
-                href="https://github.com/dedding5351/locker/releases/download/v0.1.3/Locker_0.1.3_amd64.AppImage"
+                href="https://github.com/dedding5351/locker/releases/download/v0.1.4/Locker_0.1.4_amd64.AppImage"
                 >Linux</a
               >
             </p>
             <p class="cta-subline" data-mobile-download-note hidden>
               Free desktop app for Mac, Windows, and Linux. Open this page on your laptop to download.
             </p>
+            <p class="share-feedback" data-share-feedback hidden></p>
           </div>
 
-          <div class="first-open-guide">
+          <div class="first-open-guide" data-first-open-guide hidden>
             <div class="guide-header-row">
               <h3 class="guide-heading">Opening Locker for the first time</h3>
               <fieldset class="segmented-switch" aria-label="First-open platform guide">
                 <label class="seg-item">
-                  <input type="radio" name="first-open-os" value="mac" checked />
-                  <span>Mac</span>
-                </label>
-                <label class="seg-item">
                   <input type="radio" name="first-open-os" value="windows" />
                   <span>Windows</span>
+                </label>
+                <label class="seg-item">
+                  <input type="radio" name="first-open-os" value="mac" checked />
+                  <span>Mac</span>
                 </label>
               </fieldset>
             </div>
 
             <div class="guide-panels-stack">
-              <ol class="guide-steps is-active" data-guide-panel="mac" aria-hidden="false">
-                <li>Open the downloaded file and drag <strong>Locker</strong> into <strong>Applications</strong>.</li>
-                <li>
-                  Open <strong>Locker</strong> from Applications. When macOS shows <strong>&ldquo;Locker&rdquo; Not Opened</strong>, click <strong>Done</strong> (not <em>Move to Trash</em>).
-                </li>
-                <li>
-                  Open <strong>System Settings &rarr; Privacy &amp; Security</strong>, scroll down to <strong>Security</strong>, click <strong>Open Anyway</strong> next to Locker, and confirm <strong>Open Anyway</strong>.
-                </li>
-              </ol>
+              <div class="guide-panel is-active" data-guide-panel="mac">
+                <div data-mac-install-mount="guide"></div>
+              </div>
 
-              <ol class="guide-steps" data-guide-panel="windows" aria-hidden="true">
+              <ol class="guide-panel guide-steps" data-guide-panel="windows" hidden>
                 <li>Open the Locker installer from <strong>Downloads</strong>.</li>
                 <li>If Windows asks before opening, click <strong>More info</strong> and then <strong>Run anyway</strong>.</li>
               </ol>
@@ -1134,7 +1150,7 @@
         <nav class="footer-links" aria-label="Footer">
           <a
             data-release-page-link
-            href="https://github.com/dedding5351/locker/releases/tag/v0.1.3"
+            href="https://github.com/dedding5351/locker/releases/tag/v0.1.4"
             target="_blank"
             rel="noopener noreferrer"
             >Releases</a
@@ -1155,6 +1171,200 @@
         </nav>
       </div>
     </footer>
+
+    <template id="mac-install-template">
+      <div class="mac-install-body" data-mac-install-card data-mac-view="terminal">
+        <div class="mac-install-view" data-mac-panel="terminal" tabindex="-1">
+          <div class="mac-view-head">
+            <p class="mac-view-title">
+              <strong>Quick Install</strong>
+              <span class="mac-view-sep" aria-hidden="true">&middot;</span>
+              <span class="mac-view-benefit">Skips security popups</span>
+            </p>
+            <p class="mac-view-intro">
+              Paste one line into Mac&rsquo;s built-in Terminal app. It picks the right version for your Mac automatically, skips Apple&rsquo;s security warning, and enables 1-click updates.
+            </p>
+          </div>
+
+          <ol class="mac-steps">
+            <li class="mac-step">
+              <span class="mac-step-num" aria-hidden="true">1</span>
+              <div class="mac-step-content">
+                <p class="mac-step-title">Open Terminal</p>
+                <p class="mac-step-desc">
+                  Press <kbd class="keycap">&#8984; Command</kbd> <span class="key-plus" aria-hidden="true">+</span> <kbd class="keycap">Space</kbd>, type <strong>Terminal</strong>, and press <kbd class="keycap">Return</kbd>.
+                </p>
+              </div>
+            </li>
+
+            <li class="mac-step">
+              <span class="mac-step-num" aria-hidden="true">2</span>
+              <div class="mac-step-content">
+                <p class="mac-step-title">Copy &amp; paste this line</p>
+                <div class="mac-cmd-card">
+                  <div class="mac-cmd-row">
+                    <div class="mac-cmd-line" tabindex="0" aria-label="Terminal install command">
+                      <span class="mac-cmd-prompt" aria-hidden="true">$</span>
+                      <code class="mac-cmd-code" data-install-command>curl -fsSL https://locker-study.vercel.app/install.sh | sh</code>
+                    </div>
+                    <button type="button" class="mac-copy-btn" data-copy-install-cmd>
+                      <svg class="mac-copy-icon" viewBox="0 0 18 18" width="15" height="15" aria-hidden="true">
+                        <rect x="6" y="6" width="9" height="9" rx="2" fill="none" stroke="currentColor" stroke-width="1.6" />
+                        <path d="M12 6V4.5A1.5 1.5 0 0 0 10.5 3h-6A1.5 1.5 0 0 0 3 4.5v6A1.5 1.5 0 0 0 4.5 12H6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
+                      </svg>
+                      <svg class="mac-check-icon" viewBox="0 0 18 18" width="15" height="15" aria-hidden="true">
+                        <path d="M4 9.4 7.4 12.8 14 5.5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" />
+                      </svg>
+                      <span data-copy-label>Copy command</span>
+                    </button>
+                  </div>
+                  <p class="mac-copy-hint" data-copy-hint aria-live="polite" hidden>
+                    Now press <kbd class="keycap">&#8984;V</kbd> in Terminal, then press <kbd class="keycap">Return</kbd>
+                  </p>
+                </div>
+              </div>
+            </li>
+
+            <li class="mac-step">
+              <span class="mac-step-num" aria-hidden="true">3</span>
+              <div class="mac-step-content">
+                <p class="mac-step-title">Wait ~10 seconds</p>
+                <p class="mac-step-desc">
+                  Locker installs into <strong>Applications</strong> and opens on its own. You can close Terminal right after.
+                </p>
+              </div>
+            </li>
+          </ol>
+
+          <p class="mac-reassurance">
+            Verifies SHA-256 &middot; No password needed &middot;
+            <a
+              href="./install.sh"
+              data-install-script-link
+              target="_blank"
+              rel="noopener noreferrer"
+              >View install script</a
+            >
+          </p>
+
+          <div class="mac-switch-row">
+            <button type="button" class="mac-escape-btn" data-mac-switch="dmg">
+              <span>Prefer not to use Terminal?</span>
+              <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+                <path d="M6 3.5 10.5 8 6 12.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        <div class="mac-install-view" data-mac-panel="dmg" tabindex="-1" hidden>
+          <div class="mac-view-head">
+            <p class="mac-view-title">
+              <strong>Direct Mac Installer (.dmg)</strong>
+            </p>
+            <p class="mac-tradeoff-note">
+              Totally fine &mdash; you can download the regular Mac installer instead. Because Locker is free and student-built (without Apple&rsquo;s $99/year developer fee yet), macOS asks you to approve it once in System Settings the first time you open it.
+            </p>
+          </div>
+
+          <div class="mac-dmg-actions">
+            <a
+              class="primary-download-btn mac-dmg-btn"
+              data-mac-dmg-primary
+              href="https://github.com/dedding5351/locker/releases/download/v0.1.4/Locker_0.1.4_aarch64.dmg"
+            >
+              Download Mac Installer (.dmg)
+            </a>
+            <p class="mac-dmg-alt">
+              <span data-mac-dmg-alt-prefix>Using an Intel Mac?</span>
+              <a
+                data-mac-dmg-alt
+                href="https://github.com/dedding5351/locker/releases/download/v0.1.4/Locker_0.1.4_x64.dmg"
+                >Download Intel .dmg</a
+              >
+            </p>
+          </div>
+
+          <ol class="mac-steps mac-steps-compact">
+            <li class="mac-step">
+              <span class="mac-step-num" aria-hidden="true">1</span>
+              <div class="mac-step-content">
+                <p class="mac-step-desc">
+                  Open the downloaded <code>.dmg</code> file and drag <strong>Locker</strong> into <strong>Applications</strong>.
+                </p>
+              </div>
+            </li>
+            <li class="mac-step">
+              <span class="mac-step-num" aria-hidden="true">2</span>
+              <div class="mac-step-content">
+                <p class="mac-step-desc">
+                  Open <strong>Locker</strong> from Applications. When macOS shows <strong>&ldquo;Locker&rdquo; Not Opened</strong>, click <strong>Done</strong> <em>(not Move to Trash)</em>.
+                </p>
+              </div>
+            </li>
+            <li class="mac-step">
+              <span class="mac-step-num" aria-hidden="true">3</span>
+              <div class="mac-step-content">
+                <p class="mac-step-desc">
+                  Open <strong>System Settings &rarr; Privacy &amp; Security</strong>, scroll down to <strong>Security</strong>, and click <strong>Open Anyway</strong> next to Locker.
+                </p>
+              </div>
+            </li>
+            <li class="mac-step">
+              <span class="mac-step-num" aria-hidden="true">4</span>
+              <div class="mac-step-content">
+                <p class="mac-step-desc">
+                  Click <strong>Open Anyway</strong> once more to confirm. After that, updates happen right inside Locker in 1 click.
+                </p>
+              </div>
+            </li>
+          </ol>
+
+          <div class="mac-switch-row">
+            <button type="button" class="mac-back-btn" data-mac-switch="terminal">
+              &larr; Back to the 1-line install (skips security popups)
+            </button>
+          </div>
+        </div>
+      </div>
+    </template>
+
+    <div
+      class="mac-modal-backdrop"
+      id="mac-install-modal"
+      data-mac-modal
+      hidden
+    >
+      <div
+        class="mac-modal-sheet"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="mac-install-modal-title"
+        tabindex="-1"
+        data-mac-modal-dialog
+      >
+        <div class="mac-modal-header">
+          <h2 class="mac-modal-title" id="mac-install-modal-title">Install Locker for Mac</h2>
+          <button
+            type="button"
+            class="mac-modal-close"
+            data-mac-modal-close
+            aria-label="Close install dialog"
+          >
+            <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true">
+              <path
+                d="M5.5 5.5 14.5 14.5M14.5 5.5 5.5 14.5"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.75"
+                stroke-linecap="round"
+              />
+            </svg>
+          </button>
+        </div>
+        <div class="mac-modal-content" data-mac-install-mount="modal"></div>
+      </div>
+    </div>
 
     <script type="module" src="./app.js"></script>
   </body>

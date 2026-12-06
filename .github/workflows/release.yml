@@ -85,6 +85,10 @@ jobs:
         uses: tauri-apps/tauri-action@v0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # Ed25519 signing key for 1-click in-app updates (tauri-plugin-updater).
+          # Generate once locally: pnpm tauri signer generate -w ~/.tauri/locker.key
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
           # Optional compile-time Google Desktop OAuth client for 1-click Gemini Notebook upload.
           # When unset, Local Notebook Pack export and BYO Google OAuth in Settings work out of the box.
           LOCKER_GOOGLE_OAUTH_CLIENT_ID: ${{ secrets.LOCKER_GOOGLE_OAUTH_CLIENT_ID }}
@@ -109,16 +113,21 @@ jobs:
 
             See [CHANGELOG.md](https://github.com/dedding5351/locker/blob/main/CHANGELOG.md) for the full list of changes and `SHA256SUMS.txt` below to verify your download.
 
-            ### First-Launch & Updating Notes for Unsigned Binaries
-            - **macOS (Gatekeeper & Keychain):**
+            ### Quick Install & Updating Notes
+            - **macOS (Recommended — zero Gatekeeper popups):**
+              Open **Terminal** and run:
+              ```sh
+              curl -fsSL https://github.com/dedding5351/locker/releases/download/v__VERSION__/install.sh | sh
+              ```
+              *(Verifies `SHA256SUMS.txt`, auto-detects Apple Silicon vs. Intel, installs to `/Applications`, and opens Locker immediately.)*
+            - **macOS (Direct `.dmg` fallback):**
               1. Open the `.dmg` and drag `Locker.app` into `/Applications`.
               2. Double-click **Locker**. When macOS shows **“Locker” Not Opened**, click **Done** (not *Move to Trash*).
               3. Open **System Settings -> Privacy & Security**, scroll to **Security**, click **Open Anyway** next to Locker, and click **Open Anyway** again to confirm.
-              *(Optional Terminal shortcut: `xattr -cr /Applications/Locker.app`.)*
-              When updating an unsigned macOS build, macOS Keychain will prompt once to re-approve access to `io.github.dedding5351.locker` — click **Always Allow**. Your local vault and files remain untouched.
+            - **In-App Updates & Keychain:** Once installed, future updates install in 1 click directly inside Locker (Ed25519-verified, no Gatekeeper dialogs). On macOS, Keychain will prompt once after an update to re-approve access to `io.github.dedding5351.locker` — click **Always Allow**. Your local vault and files remain untouched.
             - **Windows:** If Microsoft Defender SmartScreen displays a warning, click **More info** -> **Run anyway**.
             - **Linux:** Ensure a FreeDesktop Secret Service daemon (`gnome-keyring` or `kwallet`) is running for encrypted credential storage.
-          # Keep tagged releases as draft until notices, SHA256SUMS.txt, and latest.json are reviewed and published.
+          # Keep tagged releases as draft until notices, SHA256SUMS.txt, latest.json, and updater.json are reviewed and published.
           releaseDraft: true
           prerelease: false
           args: ${{ matrix.tauri_args }}
@@ -131,9 +140,13 @@ jobs:
           path: |
             src-tauri/target/**/release/bundle/**/*.dmg
             src-tauri/target/**/release/bundle/**/*.app.tar.gz
+            src-tauri/target/**/release/bundle/**/*.app.tar.gz.sig
             src-tauri/target/**/release/bundle/**/*.msi
+            src-tauri/target/**/release/bundle/**/*.msi.sig
             src-tauri/target/**/release/bundle/**/*.exe
+            src-tauri/target/**/release/bundle/**/*.exe.sig
             src-tauri/target/**/release/bundle/**/*.AppImage
+            src-tauri/target/**/release/bundle/**/*.AppImage.sig
             src-tauri/target/**/release/bundle/**/*.deb
             src-tauri/target/**/release/bundle/**/*.rpm
           if-no-files-found: warn
@@ -153,11 +166,11 @@ jobs:
         with:
           node-version: 22
 
-      - name: Upload LICENSE and THIRD_PARTY_NOTICES.md to release
+      - name: Upload LICENSE, THIRD_PARTY_NOTICES.md, and install.sh to release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          gh release upload "${{ github.ref_name }}" LICENSE THIRD_PARTY_NOTICES.md --clobber
+          gh release upload "${{ github.ref_name }}" LICENSE THIRD_PARTY_NOTICES.md site/install.sh --clobber
 
       - name: Download release assets and generate SHA256SUMS.txt
         env:
@@ -165,14 +178,22 @@ jobs:
         run: |
           mkdir -p release-assets
           gh release download "${{ github.ref_name }}" --dir release-assets --clobber
-          rm -f release-assets/SHA256SUMS.txt release-assets/latest.json
+          rm -f release-assets/SHA256SUMS.txt release-assets/latest.json release-assets/updater.json
           (
             cd release-assets
-            LC_ALL=C sha256sum * > ../SHA256SUMS.txt
+            export LC_ALL=C
+            : > ../SHA256SUMS.txt
+            for f in *; do
+              [ -f "$f" ] || continue
+              case "$f" in
+                *.sig) continue ;;
+              esac
+              sha256sum "$f" >> ../SHA256SUMS.txt
+            done
           )
           cat SHA256SUMS.txt
 
-      - name: Generate latest.json update manifest
+      - name: Generate latest.json and updater.json update manifests
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
@@ -184,11 +205,20 @@ jobs:
             --checksums SHA256SUMS.txt \
             --changelog CHANGELOG.md \
             --prerelease "${IS_PRERELEASE}" \
-            --output latest.json
+            --output latest.json \
+            --updater-output updater.json
           cat latest.json
+          echo "--- updater.json ---"
+          cat updater.json
 
-      - name: Upload SHA256SUMS.txt and latest.json to release
+      - name: Upload SHA256SUMS.txt, latest.json, and updater.json to release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          gh release upload "${{ github.ref_name }}" SHA256SUMS.txt latest.json --clobber
+          UPLOAD_FILES=(SHA256SUMS.txt latest.json)
+          if node -e 'const u = JSON.parse(require("fs").readFileSync("updater.json", "utf8")); process.exit(Object.keys(u.platforms || {}).length > 0 ? 0 : 1);'; then
+            UPLOAD_FILES+=(updater.json)
+          else
+            echo "No signed updater artifacts found; skipping updater.json upload."
+          fi
+          gh release upload "${{ github.ref_name }}" "${UPLOAD_FILES[@]}" --clobber

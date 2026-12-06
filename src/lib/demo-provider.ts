@@ -77,6 +77,7 @@ import {
   type SyncStateSnapshot,
   type TextFileContent,
   type UpdateCheckResult,
+  type UpdateInstallProgress,
   type VaultSettings,
   type VaultSettingsPatch,
 } from "./types";
@@ -306,6 +307,12 @@ interface DemoState {
   notebookExportState: NotebookExportRunSnapshot;
   appBuildInfo: AppBuildInfo;
   demoUpdateOverride: UpdateCheckResult | null;
+  demoUpdateInstallHandler:
+    | ((
+        manifestUrl: string,
+        onProgress?: (progress: UpdateInstallProgress) => void,
+      ) => Promise<void>)
+    | null;
 }
 
 function createDefaultDemoAppBuildInfo(): AppBuildInfo {
@@ -2603,6 +2610,7 @@ Passed 3/4 automated suites (95/100 total automated + manual score).`;
     notebookExportState: createEmptyNotebookExportSnapshot(),
     appBuildInfo: createDefaultDemoAppBuildInfo(),
     demoUpdateOverride: null,
+    demoUpdateInstallHandler: null,
   };
 }
 
@@ -6999,6 +7007,17 @@ export const demoProvider = {
       : null;
   },
 
+  setDemoUpdateInstallHandler(
+    handler:
+      | ((
+          manifestUrl: string,
+          onProgress?: (progress: UpdateInstallProgress) => void,
+        ) => Promise<void>)
+      | null,
+  ): void {
+    state.demoUpdateInstallHandler = handler;
+  },
+
   appGetInfo(): AppBuildInfo {
     return { ...state.appBuildInfo };
   },
@@ -7082,6 +7101,45 @@ export const demoProvider = {
       release: null,
       error: null,
     };
+  },
+
+  async appInstallUpdate(
+    manifestUrl: string,
+    callbacks?: {
+      onProgress?: (progress: UpdateInstallProgress) => void;
+    },
+  ): Promise<void> {
+    if (state.demoUpdateInstallHandler) {
+      return state.demoUpdateInstallHandler(manifestUrl, callbacks?.onProgress);
+    }
+    const trimmed = manifestUrl.trim();
+    if (!trimmed) {
+      throw {
+        code: "INVALID_INPUT",
+        message: "Updater manifest URL is required.",
+      };
+    }
+    const totalBytes = 14_889_779;
+    callbacks?.onProgress?.({
+      phase: "downloading",
+      downloadedBytes: Math.round(totalBytes * 0.5),
+      totalBytes,
+    });
+    callbacks?.onProgress?.({
+      phase: "verifying",
+      downloadedBytes: totalBytes,
+      totalBytes,
+    });
+    callbacks?.onProgress?.({
+      phase: "installing",
+      downloadedBytes: totalBytes,
+      totalBytes,
+    });
+    callbacks?.onProgress?.({
+      phase: "restarting",
+      downloadedBytes: totalBytes,
+      totalBytes,
+    });
   },
 };
 

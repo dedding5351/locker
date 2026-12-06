@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import { ipc, isTauriRuntime, openExternalUrl } from "../../lib/ipc";
 import type { VaultSettings } from "../../lib/types";
 import {
+  canAutoInstallRelease,
   computeSnoozeUntil,
   isSnoozeActive,
   isVersionNewer,
@@ -165,10 +166,13 @@ export function UpdateController({
 
         const versionLabel =
           normalizeVersionString(release.version) ?? release.version;
+        const readyAction = canAutoInstallRelease(release)
+          ? "ready to install"
+          : "ready to download";
         toast(`Locker v${versionLabel} is available`, {
           description: release.isPrerelease
-            ? "A new pre-release is ready to download."
-            : "New features and fixes are ready to download.",
+            ? `A new pre-release is ${readyAction}.`
+            : `New features and fixes are ${readyAction}.`,
           duration: 12000,
           action: {
             label: "View Update",

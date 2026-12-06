@@ -102,6 +102,7 @@ export const IPC_COMMANDS = {
   // App Info & Release Updates
   APP_GET_INFO: "app_get_info",
   APP_CHECK_FOR_UPDATES: "app_check_for_updates",
+  APP_INSTALL_UPDATE: "app_install_update",
 } as const;
 
 export type IpcCommandName = (typeof IPC_COMMANDS)[keyof typeof IPC_COMMANDS];
@@ -117,6 +118,7 @@ export const TAURI_EVENTS = {
   EXTERNAL_SYNC_FINISHED: "external_sync:finished",
   NOTEBOOK_EXPORT_PROGRESS: "notebook_export:progress",
   NOTEBOOK_EXPORT_FINISHED: "notebook_export:finished",
+  UPDATE_PROGRESS: "locker://update-progress",
 } as const;
 
 export type TauriEventName = (typeof TAURI_EVENTS)[keyof typeof TAURI_EVENTS];
@@ -482,6 +484,7 @@ export interface TauriEventPayloadMap {
   "external_sync:finished": ExternalSyncFinishedEvent;
   "notebook_export:progress": NotebookExportRunSnapshot;
   "notebook_export:finished": NotebookExportFinishedEvent;
+  "locker://update-progress": UpdateInstallProgress;
 }
 
 // ============================================================================
@@ -1469,6 +1472,17 @@ export interface ReleaseInfo {
   alternateAssets: ReleaseAssetOption[];
   isSigned: boolean;
   isPrerelease?: boolean;
+  canAutoInstall?: boolean;
+  updaterManifestUrl?: string | null;
+}
+
+export type UpdateInstallPhase =
+  "downloading" | "verifying" | "installing" | "restarting";
+
+export interface UpdateInstallProgress {
+  phase: UpdateInstallPhase;
+  downloadedBytes: number;
+  totalBytes: number | null;
 }
 
 export interface UpdateCheckResult {

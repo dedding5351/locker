@@ -1,6 +1,6 @@
 [package]
 name = "locker"
-version = "0.1.3"
+version = "0.1.4"
 description = "Local-first desktop workspace and academic archive for Canvas by Instructure"
 authors = ["Locker Contributors"]
 license = "MIT"
@@ -23,6 +23,8 @@ tauri-build = { version = "2", features = [] }
 tauri = { version = "2", features = [] }
 tauri-plugin-dialog = "2"
 tauri-plugin-opener = "2"
+tauri-plugin-process = "2"
+tauri-plugin-updater = "2"
 
 # Serialization & Error handling
 serde = { version = "1", features = ["derive"] }

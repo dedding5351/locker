@@ -597,6 +597,13 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_process::init())
+        // In-app updater plugin (Ed25519 signature verification).
+        // `Builder::new().build()` does not panic when `plugins.updater.pubkey` in
+        // `src-tauri/tauri.conf.json` is empty during local dev/test builds; paste the
+        // generated base64 minisign public key from `pnpm tauri signer generate` into
+        // `src-tauri/tauri.conf.json` (`plugins.updater.pubkey`) before cutting signed releases.
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(
             tauri::plugin::Builder::<_, ()>::new("locker-navigation-guard")
                 .on_navigation(|webview, url| {
@@ -792,9 +799,10 @@ pub fn run() {
             commands::notebook_cmds::notebook_remove_course_notebook,
             commands::notebook_cmds::notebook_rename_course_notebook,
             commands::notebook_cmds::notebook_reveal_pack_dir,
-            // App Info & Updates (2)
+            // App Info & Updates (3)
             commands::update_cmds::app_get_info,
             commands::update_cmds::app_check_for_updates,
+            commands::update_cmds::app_install_update,
         ])
         .run(tauri::generate_context!())
         .expect("error while running Locker Tauri application");

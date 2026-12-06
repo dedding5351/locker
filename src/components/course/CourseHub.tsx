@@ -36,7 +36,6 @@ import { useNotebookStore } from "../../stores/notebook-store";
 import { useUiStore, type CourseTab } from "../../stores/ui-store";
 import {
   AnchoredMenu,
-  Badge,
   Button,
   Skeleton,
   Tabs,
@@ -276,32 +275,21 @@ export function CourseHub({ courseId }: CourseHubProps) {
     <div className="@container px-4 @xl:px-6 @4xl:px-8 pb-8 pt-1 space-y-5 max-w-6xl mx-auto">
       {/* Aurora course masthead */}
       <header
-        className="flex flex-wrap items-start justify-between gap-4 rounded-xl border border-border/70 bg-card p-5"
+        className="flex flex-wrap items-start justify-between gap-4 rounded-xl border border-border/70 bg-card px-5 py-4"
         style={{ backgroundImage: accent.washGradient }}
       >
         <div className="min-w-0 space-y-1.5">
-          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-muted-foreground">
-            {hasMultipleInstitutions && institutionLabel && (
-              <>
-                <span
-                  data-testid="course-hub-institution-badge"
-                  className="inline-flex items-center gap-1 text-muted-foreground"
-                >
-                  <Building2 className="size-3.5 shrink-0" />
-                  {institutionLabel}
-                </span>
-                <span aria-hidden="true" className="text-muted-foreground/50">
-                  /
-                </span>
-              </>
-            )}
-            <span title={termTooltip}>{displayTermName}</span>
-            <span aria-hidden="true" className="text-muted-foreground/50">
-              /
-            </span>
+          <h1
+            title={display.fullTooltip}
+            className="text-[22px] font-semibold leading-tight tracking-[-0.025em] text-foreground"
+          >
+            {display.cleanTitle}
+          </h1>
+
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[13.5px] text-muted-foreground">
             <span
               title={course.courseCode}
-              className="inline-flex items-center gap-1.5 font-semibold text-foreground"
+              className="inline-flex items-center gap-1.5 font-semibold text-secondary-foreground"
             >
               <span
                 aria-hidden="true"
@@ -310,6 +298,24 @@ export function CourseHub({ courseId }: CourseHubProps) {
               />
               {display.shortCode}
             </span>
+            <span aria-hidden="true" className="text-muted-foreground/50">
+              ·
+            </span>
+            <span title={termTooltip}>{displayTermName}</span>
+            {hasMultipleInstitutions && institutionLabel && (
+              <>
+                <span aria-hidden="true" className="text-muted-foreground/50">
+                  ·
+                </span>
+                <span
+                  data-testid="course-hub-institution-badge"
+                  className="inline-flex items-center gap-1 text-muted-foreground"
+                >
+                  <Building2 className="size-3.5 shrink-0" />
+                  {institutionLabel}
+                </span>
+              </>
+            )}
             <span aria-hidden="true" className="text-muted-foreground/50">
               ·
             </span>
@@ -324,32 +330,37 @@ export function CourseHub({ courseId }: CourseHubProps) {
               {isCurrent ? "Active" : "Concluded"}
             </span>
             {course.syncStatus === "partial" && (
-              <Badge
-                variant="warning"
-                title="Some hidden files were recovered from linked pages"
-              >
-                Partial sync
-              </Badge>
+              <>
+                <span aria-hidden="true" className="text-muted-foreground/50">
+                  ·
+                </span>
+                <span
+                  title="Some hidden files were recovered from linked pages"
+                  className="font-medium text-[var(--status-warning)]"
+                >
+                  Partial sync
+                </span>
+              </>
             )}
+            {course.instructorNames.length > 0 && (
+              <>
+                <span aria-hidden="true" className="text-muted-foreground/50">
+                  ·
+                </span>
+                <span>{course.instructorNames.join(" · ")}</span>
+              </>
+            )}
+            <span aria-hidden="true" className="text-muted-foreground/50">
+              ·
+            </span>
+            <span className="tabular-nums">
+              {course.lastSyncedAt
+                ? `Synced ${formatRelativeTime(course.lastSyncedAt)}`
+                : "Not synced yet"}
+              {course.autoSyncPolicy === "always" && " · Auto-sync pinned"}
+              {course.autoSyncPolicy === "manual" && " · Manual sync only"}
+            </span>
           </div>
-
-          <h1
-            title={display.fullTooltip}
-            className="text-[22px] font-semibold leading-tight tracking-[-0.025em] text-foreground"
-          >
-            {display.cleanTitle}
-          </h1>
-
-          <p className="text-[13px] text-muted-foreground">
-            {course.instructorNames.length > 0
-              ? `${course.instructorNames.join(" · ")} · `
-              : ""}
-            {course.lastSyncedAt
-              ? `Synced ${formatRelativeTime(course.lastSyncedAt)}`
-              : "Not synced yet"}
-            {course.autoSyncPolicy === "always" && " · Auto-sync pinned"}
-            {course.autoSyncPolicy === "manual" && " · Manual sync only"}
-          </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2 shrink-0">
@@ -571,7 +582,7 @@ export function CourseHub({ courseId }: CourseHubProps) {
                 <Icon className="hidden @[660px]:inline size-3.5" />
                 <span>{tab.label}</span>
                 {tab.count != null && (
-                  <span className="hidden @[540px]:inline-flex ml-0.5 rounded-md bg-[var(--surface-sunken)] px-1.5 text-xs font-medium tabular-nums text-muted-foreground">
+                  <span className="hidden @[540px]:inline ml-0.5 text-xs font-normal tabular-nums text-muted-foreground">
                     {tab.count}
                   </span>
                 )}

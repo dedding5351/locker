@@ -7,7 +7,6 @@ import {
   Plus,
   RefreshCw,
   ShieldCheck,
-  Sparkles,
   Trash2,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -19,9 +18,7 @@ import { credentialStoreName } from "../../lib/platform";
 import { cn } from "@/lib/utils";
 import { useUiStore } from "../../stores/ui-store";
 import {
-  Badge,
   Button,
-  Card,
   Checkbox,
   Dialog,
   DialogContent,
@@ -30,21 +27,31 @@ import {
   DialogHeader,
   DialogTitle,
   Skeleton,
-  type BadgeVariant,
 } from "../ui";
 
-function sessionBadgeVariant(
-  state: CanvasAccount["sessionState"],
-): BadgeVariant {
+function sessionStatusDotClass(state: CanvasAccount["sessionState"]): string {
   switch (state) {
     case "connected":
-      return "success";
+      return "bg-[var(--status-success)]";
     case "demo":
-      return "info";
+      return "bg-[var(--status-info)]";
     case "expired":
-      return "warning";
+      return "bg-[var(--status-warning)]";
     default:
-      return "secondary";
+      return "bg-muted-foreground/55";
+  }
+}
+
+function sessionStatusTextClass(state: CanvasAccount["sessionState"]): string {
+  switch (state) {
+    case "connected":
+      return "text-[var(--status-success)]";
+    case "demo":
+      return "text-[var(--status-info)]";
+    case "expired":
+      return "text-[var(--status-warning)]";
+    default:
+      return "text-muted-foreground";
   }
 }
 
@@ -181,18 +188,13 @@ export function CanvasAccountsSection() {
   }
 
   return (
-    <Card className="p-5 space-y-4">
+    <section className="space-y-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex-1 min-w-0">
-          <div className="flex items-center gap-2">
+          <div className="flex items-baseline gap-2">
             <h2 className="text-[15px] font-semibold tracking-[-0.015em] text-foreground">
               Canvas Accounts
             </h2>
-            {accounts.length > 0 && (
-              <Badge variant="secondary" className="tabular-nums">
-                {accounts.length}
-              </Badge>
-            )}
           </div>
           <p className="text-[13.5px] text-muted-foreground mt-0.5">
             Connect one or more school Canvas accounts to archive courses across
@@ -221,7 +223,7 @@ export function CanvasAccountsSection() {
           <Skeleton className="h-20 w-full" />
         </div>
       ) : accounts.length === 0 ? (
-        <div className="rounded-lg border border-dashed border-[var(--border-strong)] bg-[var(--surface-sunken)]/50 p-6 text-center space-y-2.5">
+        <div className="border-y border-border py-8 text-center space-y-2.5">
           <Building2 className="size-5 mx-auto text-muted-foreground" />
           <div className="space-y-0.5">
             <p className="text-[13.5px] font-medium text-foreground">
@@ -249,7 +251,7 @@ export function CanvasAccountsSection() {
           </div>
         </div>
       ) : (
-        <div className="divide-y divide-border rounded-lg border border-border overflow-hidden">
+        <div className="divide-y divide-border border-y border-border">
           {accounts.map((account) => {
             const isConnected =
               account.sessionState === "connected" ||
@@ -267,36 +269,45 @@ export function CanvasAccountsSection() {
               <div
                 key={account.id}
                 data-testid={`canvas-account-row-${account.id}`}
-                className="px-4 py-3.5 bg-card flex flex-col @2xl:flex-row @2xl:items-center justify-between gap-3"
+                className="py-3.5 flex flex-col @2xl:flex-row @2xl:items-center justify-between gap-3"
               >
                 <div className="min-w-0 flex items-start gap-3">
                   <AccountAvatar account={account} />
                   <div className="min-w-0 space-y-0.5">
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="text-[13.5px] font-semibold text-foreground truncate mr-0.5">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-[13.5px] font-semibold text-foreground truncate">
                         {account.displayName}
                       </span>
-                      <Badge
-                        variant={sessionBadgeVariant(account.sessionState)}
-                        className={cn(!isDemo && "capitalize")}
+                      <span
+                        className={cn(
+                          "inline-flex items-center gap-1.5 text-xs font-medium",
+                          sessionStatusTextClass(account.sessionState),
+                          !isDemo && "capitalize",
+                        )}
                       >
-                        {badge.stateLabel}
-                      </Badge>
-                      {badge.methodLabel && (
-                        <Badge variant="outline">{badge.methodLabel}</Badge>
-                      )}
+                        <span
+                          aria-hidden="true"
+                          className={cn(
+                            "size-1.5 rounded-full shrink-0",
+                            sessionStatusDotClass(account.sessionState),
+                          )}
+                        />
+                        <span>{badge.stateLabel}</span>
+                      </span>
                     </div>
 
-                    <p className="text-xs text-muted-foreground truncate">
-                      {account.baseUrl}
-                    </p>
-
                     <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-muted-foreground">
+                      {badge.methodLabel && (
+                        <>
+                          <span>{badge.methodLabel}</span>
+                          <span aria-hidden="true">·</span>
+                        </>
+                      )}
                       <span>
                         {account.userName ?? "Connected Student"}
                         {account.userEmail ? ` (${account.userEmail})` : ""}
                       </span>
-                      <span>·</span>
+                      <span aria-hidden="true">·</span>
                       <span className="tabular-nums font-medium text-foreground/80">
                         {account.syncedCoursesCount}{" "}
                         {account.syncedCoursesCount === 1
@@ -304,9 +315,13 @@ export function CanvasAccountsSection() {
                           : "courses"}{" "}
                         synced
                       </span>
+                      <span aria-hidden="true">·</span>
+                      <span className="truncate max-w-[240px]">
+                        {account.baseUrl}
+                      </span>
                       {account.lastSyncedAt && (
                         <>
-                          <span>·</span>
+                          <span aria-hidden="true">·</span>
                           <span>
                             Last synced{" "}
                             {formatRelativeTime(account.lastSyncedAt)}
@@ -397,7 +412,6 @@ export function CanvasAccountsSection() {
           disabled={demoBusy}
           onClick={() => void handleLoadDemo()}
         >
-          <Sparkles className="size-3" />
           {demoBusy ? "Loading…" : "Seed Demo Vault"}
         </Button>
       </div>
@@ -422,17 +436,17 @@ export function CanvasAccountsSection() {
           </DialogHeader>
 
           {removeTarget && (
-            <div className="space-y-3">
-              <div className="rounded-lg border border-[var(--status-success-border)] bg-[var(--status-success-bg)] px-3.5 py-2.5 text-[13.5px] text-[var(--status-success)] flex items-start gap-2">
-                <ShieldCheck className="size-4 shrink-0 mt-0.5" />
+            <div className="space-y-3.5">
+              <p className="text-[13.5px] text-secondary-foreground flex items-start gap-2 leading-relaxed">
+                <ShieldCheck className="size-4 shrink-0 mt-0.5 text-[var(--status-success)]" />
                 <span>
                   Your downloaded Markdown notes, PDFs, and submissions on disk
                   are never deleted.
                 </span>
-              </div>
+              </p>
 
               {removeTarget.syncedCoursesCount > 0 && (
-                <label className="flex items-start gap-3 rounded-lg bg-[var(--surface-sunken)] p-3 cursor-pointer">
+                <label className="flex items-start gap-3 border-t border-border pt-3 cursor-pointer">
                   <Checkbox
                     checked={deleteLocalCourses}
                     onCheckedChange={setDeleteLocalCourses}
@@ -482,6 +496,6 @@ export function CanvasAccountsSection() {
           )}
         </DialogContent>
       </Dialog>
-    </Card>
+    </section>
   );
 }

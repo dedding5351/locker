@@ -21,7 +21,7 @@ import {
 import { truncateMiddlePath } from "../../lib/format";
 import { fileManagerName, revealInFileManagerLabel } from "../../lib/platform";
 import { useUiStore } from "../../stores/ui-store";
-import { Badge, Button, Card } from "../ui";
+import { Button, Card } from "../ui";
 
 export interface MediaViewerProps {
   title: string;
@@ -123,7 +123,7 @@ export function MediaViewer({
             src={assetUrl}
             alt={title}
             style={{ transform: `scale(${zoom})`, transformOrigin: "center" }}
-            className="max-w-full max-h-full rounded-lg border border-border shadow-sm transition-transform"
+            className="max-w-full max-h-full rounded-lg border border-border shadow-sm transition-transform duration-150 ease-[var(--ease-out-quart)] motion-reduce:transition-none"
           />
         </div>
       </div>
@@ -166,18 +166,22 @@ export function MediaViewer({
     return (
       <div className="p-5 max-w-xl mx-auto">
         <Card className="p-5 space-y-4">
-          <div className="flex items-center gap-3">
-            <div className="size-10 rounded-lg border border-border bg-[var(--surface-sunken)] flex items-center justify-center text-foreground">
-              <Music className="size-4" />
-            </div>
-            <div className="min-w-0">
-              <h2 className="text-sm font-semibold text-foreground truncate">
-                {title}
-              </h2>
-              <p className="text-xs text-muted-foreground tabular-nums">
-                Audio recording {sizeBytes ? `· ${formatBytes(sizeBytes)}` : ""}
-              </p>
-            </div>
+          <div className="space-y-1">
+            <h2 className="text-[15px] font-semibold leading-snug tracking-[-0.015em] text-foreground truncate">
+              {title}
+            </h2>
+            <p className="flex items-center gap-1.5 text-xs text-muted-foreground tabular-nums">
+              <Music className="size-3.5 shrink-0" aria-hidden="true" />
+              <span>Audio recording</span>
+              {sizeBytes != null && (
+                <>
+                  <span aria-hidden="true" className="text-muted-foreground/50">
+                    ·
+                  </span>
+                  <span>{formatBytes(sizeBytes)}</span>
+                </>
+              )}
+            </p>
           </div>
           <audio controls src={assetUrl} className="w-full" />
         </Card>
@@ -199,29 +203,32 @@ export function MediaViewer({
   return (
     <div className="p-5 max-w-xl mx-auto">
       <Card className="p-5 space-y-4">
-        <div className="flex items-start gap-3">
-          <div className="size-10 rounded-lg border border-border bg-[var(--surface-sunken)] flex items-center justify-center text-foreground shrink-0">
-            <Icon className="size-5" />
-          </div>
-          <div className="min-w-0 flex-1">
-            <div className="flex items-center gap-2">
-              <Badge variant="outline">{ext || "FILE"}</Badge>
-              {sizeBytes != null && (
-                <span className="text-xs text-muted-foreground tabular-nums">
-                  {formatBytes(sizeBytes)}
+        <div className="space-y-1.5">
+          <h2 className="text-[15px] font-semibold leading-snug tracking-[-0.015em] text-foreground break-words">
+            {title}
+          </h2>
+          <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-muted-foreground tabular-nums">
+            <Icon className="size-3.5 shrink-0" aria-hidden="true" />
+            <span className="font-medium text-secondary-foreground">
+              {ext || "File"}
+            </span>
+            {sizeBytes != null && (
+              <>
+                <span aria-hidden="true" className="text-muted-foreground/50">
+                  ·
                 </span>
-              )}
-            </div>
-            <h2 className="mt-1.5 text-[15px] font-semibold leading-snug tracking-[-0.015em] text-foreground break-words">
-              {title}
-            </h2>
+                <span>{formatBytes(sizeBytes)}</span>
+              </>
+            )}
             {localPath && (
-              <p
-                className="mt-1 text-xs text-muted-foreground"
-                title={localPath}
-              >
-                {truncateMiddlePath(localPath, 64)}
-              </p>
+              <>
+                <span aria-hidden="true" className="text-muted-foreground/50">
+                  ·
+                </span>
+                <span title={localPath}>
+                  {truncateMiddlePath(localPath, 60)}
+                </span>
+              </>
             )}
           </div>
         </div>

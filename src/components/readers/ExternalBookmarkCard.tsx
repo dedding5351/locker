@@ -24,8 +24,9 @@ import {
   openExternalUrl,
   pickLocalFile,
 } from "../../lib/ipc";
+import { cn } from "@/lib/utils";
 import { useUiStore } from "../../stores/ui-store";
-import { Badge, Button, Card } from "../ui";
+import { Button, Card } from "../ui";
 import { getResourceStatusBadge } from "./ReferencedReadingsTray";
 
 export interface ExternalBookmarkCardProps {
@@ -121,23 +122,51 @@ export function ExternalBookmarkCard({
     }
   }
 
+  const isWarningStatus =
+    resource.status === "auth_required" ||
+    resource.status === "paywalled" ||
+    resource.status === "too_large";
+  const isErrorStatus = resource.status === "unreachable";
+
   return (
     <div className="p-5 max-w-2xl mx-auto">
       <Card className="p-5 space-y-4">
-        <div className="flex items-start gap-3">
-          <div className="size-10 rounded-lg border border-border bg-[var(--surface-sunken)] flex items-center justify-center text-foreground shrink-0">
-            <Icon className="size-4" />
-          </div>
-          <div className="min-w-0 flex-1">
-            <div className="flex flex-wrap items-center gap-2">
-              <Badge variant={badge.variant}>{badge.label}</Badge>
-              {domain && (
-                <span className="text-xs text-muted-foreground">{domain}</span>
+        <div className="space-y-1.5">
+          <h2 className="text-[16px] font-semibold tracking-[-0.015em] text-foreground leading-snug">
+            {resource.title ?? resource.anchorText ?? resource.originalUrl}
+          </h2>
+          <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-muted-foreground">
+            <Icon
+              className={cn(
+                "size-3.5 shrink-0",
+                isErrorStatus
+                  ? "text-[var(--status-error)]"
+                  : isWarningStatus
+                    ? "text-[var(--status-warning)]"
+                    : "text-muted-foreground",
               )}
-            </div>
-            <h2 className="mt-1.5 text-[15px] font-semibold tracking-[-0.015em] text-foreground leading-snug">
-              {resource.title ?? resource.anchorText ?? resource.originalUrl}
-            </h2>
+              aria-hidden="true"
+            />
+            <span
+              className={cn(
+                "font-medium",
+                isErrorStatus
+                  ? "text-[var(--status-error)]"
+                  : isWarningStatus
+                    ? "text-[var(--status-warning)]"
+                    : "text-secondary-foreground",
+              )}
+            >
+              {badge.label}
+            </span>
+            {domain && (
+              <>
+                <span aria-hidden="true" className="text-muted-foreground/50">
+                  ·
+                </span>
+                <span>{domain}</span>
+              </>
+            )}
           </div>
         </div>
 
@@ -146,7 +175,7 @@ export function ExternalBookmarkCard({
         </p>
 
         <div
-          className="rounded-lg bg-[var(--surface-sunken)] border border-border/70 px-3 py-2 text-xs text-muted-foreground truncate"
+          className="rounded-lg bg-[var(--surface-sunken)] px-3 py-2 text-xs text-muted-foreground truncate"
           title={resource.originalUrl}
         >
           {resource.originalUrl}

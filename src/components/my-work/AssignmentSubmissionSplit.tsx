@@ -4,14 +4,11 @@ import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import rehypeHighlight from "rehype-highlight";
 import {
-  Award,
-  Calendar,
   CheckCircle2,
   ExternalLink,
   FileCode2,
   FileText,
   FolderOpen,
-  Globe,
   Link2,
   MessageSquare,
   Paperclip,
@@ -318,54 +315,74 @@ export function AssignmentSubmissionSplit({
       className="h-full flex flex-col bg-background"
     >
       {/* Assignment summary bar */}
-      <div className="px-5 py-3.5 border-b border-border/70 bg-[var(--surface-sunken)] flex flex-wrap items-center justify-between gap-3 shrink-0">
-        <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-1.5">
-            <span className="text-[13px] font-semibold text-foreground/85 mr-0.5">
-              {detail.courseCode}
-            </span>
-            {sub?.missing ? (
-              <Badge variant="destructive">Missing</Badge>
-            ) : sub?.workflowState === "graded" ? (
-              <Badge variant="success">Graded</Badge>
-            ) : sub?.workflowState === "submitted" ? (
-              <Badge variant="info">Submitted</Badge>
-            ) : sub?.workflowState === "pending_review" ? (
-              <Badge variant="warning">Pending review</Badge>
-            ) : (
-              <Badge variant="secondary">Unsubmitted</Badge>
-            )}
-            {sub?.late && <Badge variant="warning">Late</Badge>}
-            {sourceBadges.map((sb) => (
-              <Badge key={sb.key} variant={sb.variant}>
-                {sb.label}
-              </Badge>
-            ))}
-            {detail.dueAt && (
-              <span className="inline-flex items-center gap-1 text-xs text-muted-foreground tabular-nums ml-1">
-                <Calendar className="size-3" />
-                Due {formatDate(detail.dueAt)}
-              </span>
-            )}
-          </div>
-          <h2 className="mt-1.5 text-[18px] font-semibold leading-snug tracking-[-0.02em] text-foreground">
+      <div className="px-5 py-3.5 border-b border-border/70 bg-card flex flex-wrap items-start justify-between gap-3 shrink-0">
+        <div className="min-w-0 space-y-1">
+          <h2 className="text-[18px] font-semibold leading-snug tracking-[-0.02em] text-foreground">
             {detail.name}
           </h2>
+          <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-muted-foreground tabular-nums">
+            <span className="font-semibold text-secondary-foreground">
+              {detail.courseCode}
+            </span>
+            <span aria-hidden="true" className="text-muted-foreground/50">
+              ·
+            </span>
+            {sub?.missing ? (
+              <span className="rounded-sm bg-[var(--status-error-bg)] px-1.5 py-0.5 font-medium text-[var(--status-error)]">
+                Missing
+              </span>
+            ) : sub?.workflowState === "graded" ? (
+              <span>Graded</span>
+            ) : sub?.workflowState === "submitted" ? (
+              <span>Submitted</span>
+            ) : sub?.workflowState === "pending_review" ? (
+              <span className="font-medium text-[var(--status-warning)]">
+                Pending review
+              </span>
+            ) : (
+              <span>Unsubmitted</span>
+            )}
+            {sub?.late && (
+              <>
+                <span aria-hidden="true" className="text-muted-foreground/50">
+                  ·
+                </span>
+                <span className="font-medium text-[var(--status-warning)]">
+                  Late
+                </span>
+              </>
+            )}
+            {sourceBadges.map((sb) => (
+              <span key={sb.key} className="inline-flex items-center gap-1.5">
+                <span aria-hidden="true" className="text-muted-foreground/50">
+                  ·
+                </span>
+                <span className="text-secondary-foreground">{sb.label}</span>
+              </span>
+            ))}
+            {detail.dueAt && (
+              <>
+                <span aria-hidden="true" className="text-muted-foreground/50">
+                  ·
+                </span>
+                <span>Due {formatDate(detail.dueAt)}</span>
+              </>
+            )}
+          </div>
         </div>
 
-        <div className="flex items-center gap-1.5 shrink-0">
+        <div className="flex items-center gap-2 shrink-0">
           {headerScoreLabel && (
-            <Badge
-              variant={
+            <span
+              className={cn(
+                "text-[15px] font-semibold tabular-nums mr-1",
                 sub?.missing && (sub.score == null || sub.score <= 0)
-                  ? "destructive"
-                  : "success"
-              }
-              className="px-2.5 py-1 text-xs font-semibold tabular-nums"
+                  ? "text-[var(--status-error)]"
+                  : "text-foreground",
+              )}
             >
-              <Award className="size-3.5" />
               {headerScoreLabel}
-            </Badge>
+            </span>
           )}
           {detail.localMdPath && (
             <Button
@@ -499,7 +516,7 @@ export function AssignmentSubmissionSplit({
                                 data-earned={earned ? "true" : "false"}
                                 title={r.longDescription ?? undefined}
                                 className={cn(
-                                  "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs",
+                                  "inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs",
                                   earned
                                     ? "bg-[var(--status-success-bg)] border-[var(--status-success-border)] text-[var(--status-success)] font-semibold"
                                     : "border-transparent bg-[var(--surface-sunken)] text-muted-foreground",
@@ -544,7 +561,7 @@ export function AssignmentSubmissionSplit({
           {/* Right pane: submitted work, external submissions, and instructor feedback */}
           <div
             data-testid="assignment-submission-pane"
-            className="@3xl:col-span-6 min-w-0 @3xl:h-full @3xl:overflow-y-auto p-5 space-y-5 bg-[var(--surface-sunken)]/60"
+            className="@3xl:col-span-6 min-w-0 @3xl:h-full @3xl:overflow-y-auto p-5 space-y-5 bg-background"
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
@@ -613,27 +630,15 @@ export function AssignmentSubmissionSplit({
                   return (
                     <div
                       data-testid="external-empty-submission-card"
-                      className="rounded-xl border border-border/80 bg-card p-4 space-y-3"
+                      className="rounded-xl bg-[var(--surface-sunken)] p-4 space-y-3"
                     >
-                      <div className="flex items-start gap-3">
-                        <div className="size-9 rounded-lg border border-border bg-[var(--surface-sunken)] flex items-center justify-center text-foreground shrink-0">
-                          <Globe className="size-4" />
-                        </div>
-                        <div className="min-w-0 space-y-1">
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            <p className="text-[13.5px] font-semibold text-foreground">
-                              {copy.title}
-                            </p>
-                            {platformInfo && platformInfo.kind !== "other" && (
-                              <Badge variant={platformInfo.badgeVariant}>
-                                {platformInfo.shortLabel}
-                              </Badge>
-                            )}
-                          </div>
-                          <p className="text-[13px] text-muted-foreground leading-relaxed">
-                            {copy.body}
-                          </p>
-                        </div>
+                      <div className="min-w-0 space-y-1">
+                        <p className="text-[13.5px] font-semibold text-foreground">
+                          {copy.title}
+                        </p>
+                        <p className="text-[13.5px] text-muted-foreground leading-relaxed">
+                          {copy.body}
+                        </p>
                       </div>
 
                       <div className="flex flex-wrap items-center gap-2 pt-0.5">
@@ -685,7 +690,7 @@ export function AssignmentSubmissionSplit({
                         <Paperclip className="size-3.5" />
                         Submitted Files ({sub.attachments.length})
                       </p>
-                      <div className="divide-y divide-border overflow-hidden rounded-xl border border-border/70 bg-card">
+                      <div className="divide-y divide-border border-y border-border">
                         {sub.attachments.map((att) => {
                           const fileKind = classifyFileKind(
                             att.contentType,
@@ -703,20 +708,20 @@ export function AssignmentSubmissionSplit({
                           return (
                             <div
                               key={att.id}
-                              className="flex flex-wrap items-center justify-between gap-2.5 px-3.5 py-2.5 transition-colors duration-[var(--duration-fast)] hover:bg-[var(--surface-hover)]"
+                              className="flex flex-wrap items-center justify-between gap-2.5 py-2.5 px-1 transition-colors duration-150 hover:bg-[var(--surface-hover)]"
                             >
                               <button
                                 type="button"
                                 onClick={() => handlePreviewAttachment(att)}
-                                className="flex items-center gap-2.5 min-w-[160px] flex-1 text-left cursor-pointer"
+                                className="flex items-start gap-2.5 min-w-[160px] flex-1 text-left cursor-pointer"
                               >
-                                <div className="size-8 rounded-lg bg-[var(--surface-sunken)] text-foreground flex items-center justify-center shrink-0">
+                                <span className="mt-0.5 text-muted-foreground shrink-0">
                                   {fileKind === "code_text" ? (
-                                    <FileCode2 className="size-3.5" />
+                                    <FileCode2 className="size-4" />
                                   ) : (
-                                    <FileText className="size-3.5" />
+                                    <FileText className="size-4" />
                                   )}
-                                </div>
+                                </span>
                                 <div className="min-w-0">
                                   <div className="flex flex-wrap items-center gap-1.5">
                                     <p className="text-[13.5px] font-medium text-foreground truncate">
@@ -731,11 +736,11 @@ export function AssignmentSubmissionSplit({
                                       </Badge>
                                     )}
                                     {attPending && (
-                                      <Badge variant="secondary">
+                                      <span className="text-xs text-muted-foreground">
                                         {att.downloadStatus === "skipped"
                                           ? "Skipped"
                                           : "Pending"}
-                                      </Badge>
+                                      </span>
                                     )}
                                   </div>
                                   <p className="text-xs text-muted-foreground tabular-nums">
@@ -795,7 +800,7 @@ export function AssignmentSubmissionSplit({
 
                   {/* Text entry submission */}
                   {sub.bodyMd && (
-                    <div className="rounded-xl border border-border/70 bg-card p-4 space-y-2">
+                    <div className="rounded-xl bg-[var(--surface-sunken)] p-4 space-y-2">
                       <p className="text-[13px] font-medium text-muted-foreground">
                         Text entry
                       </p>
@@ -812,7 +817,7 @@ export function AssignmentSubmissionSplit({
 
                   {/* URL submission */}
                   {sub.submittedUrl && (
-                    <div className="rounded-xl border border-border/70 bg-card p-3 flex items-center justify-between gap-3">
+                    <div className="rounded-xl bg-[var(--surface-sunken)] px-3.5 py-3 flex items-center justify-between gap-3">
                       <div className="flex items-center gap-2 min-w-0">
                         <Link2 className="size-3.5 text-muted-foreground shrink-0" />
                         <span className="text-[13px] text-foreground truncate">
@@ -847,14 +852,17 @@ export function AssignmentSubmissionSplit({
                         No instructor comments on this submission.
                       </p>
                     ) : (
-                      <div className="divide-y divide-border overflow-hidden rounded-xl border border-border/70 bg-card">
+                      <div className="divide-y divide-border border-t border-border">
                         {sub.comments.map((c) => {
                           const commentAtts =
                             commentAttachmentsMap.get(c.id) ?? [];
                           return (
-                            <div key={c.id} className="p-3.5 space-y-2">
+                            <div
+                              key={c.id}
+                              className="py-3.5 first:pt-3 last:pb-0 space-y-2"
+                            >
                               <div className="flex items-center justify-between gap-2">
-                                <span className="text-[13px] font-semibold text-foreground">
+                                <span className="text-[13.5px] font-semibold text-foreground">
                                   {c.authorName}
                                 </span>
                                 {c.createdAt && (
@@ -884,7 +892,7 @@ export function AssignmentSubmissionSplit({
                                     return (
                                       <div
                                         key={att.id}
-                                        className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border/70 bg-[var(--surface-sunken)]/60 px-2.5 py-1.5"
+                                        className="flex flex-wrap items-center justify-between gap-2 rounded-md bg-[var(--surface-sunken)] px-2.5 py-1.5"
                                       >
                                         <button
                                           type="button"
@@ -908,13 +916,13 @@ export function AssignmentSubmissionSplit({
                                             </Badge>
                                           )}
                                           {cAttPending && (
-                                            <Badge variant="secondary">
+                                            <span className="text-xs text-muted-foreground">
                                               {att.downloadStatus === "skipped"
                                                 ? "Skipped"
                                                 : "Pending"}
-                                            </Badge>
+                                            </span>
                                           )}
-                                          <span className="text-[11px] text-muted-foreground tabular-nums shrink-0">
+                                          <span className="text-xs text-muted-foreground tabular-nums shrink-0">
                                             {formatBytes(att.sizeBytes)}
                                           </span>
                                         </button>
@@ -988,7 +996,7 @@ export function AssignmentSubmissionSplit({
                           <Paperclip className="size-3.5" />
                           Feedback Attachments ({orphanAtts.length})
                         </p>
-                        <div className="divide-y divide-border overflow-hidden rounded-xl border border-border/70 bg-card">
+                        <div className="divide-y divide-border border-y border-border">
                           {orphanAtts.map((att) => {
                             const oAttFailed =
                               !att.localPath &&
@@ -1002,7 +1010,7 @@ export function AssignmentSubmissionSplit({
                             return (
                               <div
                                 key={att.id}
-                                className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5"
+                                className="flex flex-wrap items-center justify-between gap-2 py-2.5 px-1"
                               >
                                 <button
                                   type="button"
@@ -1024,11 +1032,11 @@ export function AssignmentSubmissionSplit({
                                     </Badge>
                                   )}
                                   {oAttPending && (
-                                    <Badge variant="secondary">
+                                    <span className="text-xs text-muted-foreground">
                                       {att.downloadStatus === "skipped"
                                         ? "Skipped"
                                         : "Pending"}
-                                    </Badge>
+                                    </span>
                                   )}
                                   <span className="text-xs text-muted-foreground tabular-nums shrink-0">
                                     {formatBytes(att.sizeBytes)}

@@ -47,6 +47,7 @@ import { useNotebookStore } from "../../stores/notebook-store";
 import { useUiStore } from "../../stores/ui-store";
 import { AnchoredMenu } from "../ui";
 import { PageArticleReader } from "../readers";
+import { renderLibraryItemIcon } from "./AllReadingsView";
 
 export interface OverviewTabProps {
   overview: CourseOverview;
@@ -789,7 +790,7 @@ export function OverviewTab({ overview }: OverviewTabProps) {
                         title: post.title,
                       })
                     }
-                    className="w-full text-left px-4 py-2.5 hover:bg-[var(--surface-hover)] transition-colors duration-[var(--duration-fast)] cursor-pointer"
+                    className="w-full text-left px-4 py-2.5 hover:bg-[var(--surface-hover)] transition-colors duration-150 cursor-pointer"
                   >
                     <p className="text-[13.5px] font-medium text-foreground line-clamp-1">
                       {post.title}
@@ -852,13 +853,16 @@ export function OverviewTab({ overview }: OverviewTabProps) {
                         });
                       }
                     }}
-                    className="w-full flex items-center justify-between gap-2 text-left px-4 py-2.5 hover:bg-[var(--surface-hover)] transition-colors duration-[var(--duration-fast)] cursor-pointer"
+                    className="w-full flex items-start gap-2.5 text-left px-4 py-2.5 hover:bg-[var(--surface-hover)] transition-colors duration-150 cursor-pointer"
                   >
-                    <div className="min-w-0">
+                    <span className="mt-0.5 shrink-0">
+                      {renderLibraryItemIcon(item)}
+                    </span>
+                    <div className="min-w-0 flex-1">
                       <p className="text-[13.5px] font-medium text-foreground truncate">
                         {item.title}
                       </p>
-                      <p className="text-[13px] text-muted-foreground tabular-nums">
+                      <p className="text-[13px] text-muted-foreground tabular-nums truncate">
                         {item.sizeBytes
                           ? formatBytes(item.sizeBytes)
                           : `${item.domain ?? "Saved"} · ${formatLibraryCategory(item.category)}`}

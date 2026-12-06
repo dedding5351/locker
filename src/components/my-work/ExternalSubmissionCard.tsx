@@ -1,7 +1,6 @@
 import { useMemo, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import {
-  Award,
   CheckCircle2,
   ChevronDown,
   ChevronRight,
@@ -37,7 +36,6 @@ import { fileManagerName } from "../../lib/platform";
 import { cn } from "@/lib/utils";
 import { useUiStore } from "../../stores/ui-store";
 import {
-  Badge,
   Button,
   Collapsible,
   CollapsibleContent,
@@ -213,44 +211,44 @@ export function ExternalSubmissionCard({
       className="rounded-xl border border-border/80 bg-card overflow-hidden divide-y divide-border"
     >
       {/* Card Header */}
-      <div className="px-4 py-3 bg-[var(--surface-sunken)]/50 flex flex-wrap items-center justify-between gap-2.5">
+      <div className="px-4 py-3 bg-[var(--surface-sunken)]/45 flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0 space-y-1">
-          <div className="flex flex-wrap items-center gap-1.5">
-            <Badge variant={platformInfo.badgeVariant}>
-              <PlatformIcon className="size-3" />
-              {platformInfo.label}
-            </Badge>
-            {submission.status && (
-              <Badge
-                variant={
-                  submission.status === "graded" ? "success" : "secondary"
-                }
-                className="capitalize"
-              >
-                {submission.status}
-              </Badge>
-            )}
-            {submission.score != null && (
-              <Badge variant="success" className="tabular-nums">
-                <Award className="size-3" />
-                {submission.score}
-                {submission.maxScore != null
-                  ? ` / ${submission.maxScore}`
-                  : " pts"}
-              </Badge>
-            )}
-          </div>
-          <p className="text-[13.5px] font-semibold text-foreground truncate">
+          <p className="text-[14px] font-semibold text-foreground truncate">
             {submission.title}
           </p>
-          {submission.submittedAt && (
-            <p className="text-xs text-muted-foreground tabular-nums">
-              Submitted {formatDateTime(submission.submittedAt)}
-            </p>
-          )}
+          <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-muted-foreground tabular-nums">
+            <PlatformIcon className="size-3.5 text-muted-foreground shrink-0" />
+            <span className="font-medium text-secondary-foreground">
+              {platformInfo.label}
+            </span>
+            {submission.status && (
+              <>
+                <span aria-hidden="true" className="text-muted-foreground/50">
+                  ·
+                </span>
+                <span className="capitalize">{submission.status}</span>
+              </>
+            )}
+            {submission.submittedAt && (
+              <>
+                <span aria-hidden="true" className="text-muted-foreground/50">
+                  ·
+                </span>
+                <span>Submitted {formatDateTime(submission.submittedAt)}</span>
+              </>
+            )}
+          </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          {submission.score != null && (
+            <span className="text-[14px] font-semibold tabular-nums text-foreground mr-0.5">
+              {submission.score}
+              {submission.maxScore != null
+                ? ` / ${submission.maxScore}`
+                : " pts"}
+            </span>
+          )}
           {submission.feedbackMdPath && (
             <Button
               size="xs"
@@ -341,7 +339,7 @@ export function ExternalSubmissionCard({
               <div
                 role="group"
                 aria-label="Gradescope PDF copy selector"
-                className="inline-flex rounded-lg bg-[var(--surface-sunken)] p-0.5 border border-border/60"
+                className="inline-flex rounded-lg bg-[var(--surface-sunken)] p-0.5"
               >
                 {gradedPdf && (
                   <button
@@ -352,7 +350,7 @@ export function ExternalSubmissionCard({
                       setShowInlinePdf(true);
                     }}
                     className={cn(
-                      "px-2.5 py-1 rounded-md text-xs font-medium cursor-pointer transition-colors",
+                      "px-2.5 py-1 rounded-md text-xs font-medium cursor-pointer transition-[background-color,color] duration-150",
                       activePdfFile?.id === gradedPdf.id
                         ? "bg-card text-foreground shadow-2xs"
                         : "text-muted-foreground hover:text-foreground",
@@ -370,7 +368,7 @@ export function ExternalSubmissionCard({
                       setShowInlinePdf(true);
                     }}
                     className={cn(
-                      "px-2.5 py-1 rounded-md text-xs font-medium cursor-pointer transition-colors",
+                      "px-2.5 py-1 rounded-md text-xs font-medium cursor-pointer transition-[background-color,color] duration-150",
                       activePdfFile?.id === originalPdf.id
                         ? "bg-card text-foreground shadow-2xs"
                         : "text-muted-foreground hover:text-foreground",
@@ -408,7 +406,7 @@ export function ExternalSubmissionCard({
           </div>
 
           {showInlinePdf && activePdfFile && (
-            <div className="h-[360px] rounded-lg border border-border overflow-hidden">
+            <div className="h-[360px] rounded-lg bg-[var(--surface-sunken)] overflow-hidden">
               <PdfReader
                 key={activePdfFile.id}
                 title={activePdfFile.displayName}
@@ -430,11 +428,11 @@ export function ExternalSubmissionCard({
           className="p-4 space-y-2.5"
           data-testid="gradescope-rubric-section"
         >
-          <h4 className="text-[13px] font-semibold text-foreground">
+          <h4 className="text-[13.5px] font-semibold text-foreground">
             Rubric Breakdown
           </h4>
           {rubric.items.length > 0 && (
-            <div className="overflow-x-auto rounded-lg border border-border">
+            <div className="overflow-x-auto border-y border-border">
               <table className="w-full text-left text-xs border-collapse">
                 <thead>
                   <tr className="bg-[var(--surface-sunken)] text-muted-foreground border-b border-border">
@@ -450,7 +448,7 @@ export function ExternalSubmissionCard({
                       className={cn(
                         item.applied
                           ? "bg-card text-foreground"
-                          : "bg-[var(--surface-sunken)]/30 text-muted-foreground",
+                          : "bg-[var(--surface-sunken)]/35 text-muted-foreground",
                       )}
                     >
                       <td className="px-3 py-2 font-medium align-top break-words">
@@ -506,35 +504,40 @@ export function ExternalSubmissionCard({
           data-testid="gradescope-autograder-section"
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h4 className="text-[13px] font-semibold text-foreground flex items-center gap-1.5">
+            <h4 className="text-[13.5px] font-semibold text-foreground flex items-center gap-1.5">
               <Terminal className="size-3.5 text-muted-foreground" />
               Autograder Tests
             </h4>
-            <div className="flex items-center gap-1.5">
+            <div className="flex items-center gap-1.5 text-xs text-muted-foreground tabular-nums">
               {autograder.tests.length > 0 && (
-                <Badge variant="outline" className="tabular-nums">
+                <span>
                   {passedTestsCount} / {autograder.tests.length} passed
-                </Badge>
+                </span>
+              )}
+              {autograder.tests.length > 0 && autograder.score != null && (
+                <span aria-hidden="true" className="text-muted-foreground/50">
+                  ·
+                </span>
               )}
               {autograder.score != null && (
-                <Badge variant="info" className="tabular-nums">
+                <span className="font-semibold text-foreground">
                   {autograder.score}
                   {autograder.maxScore != null
                     ? ` / ${autograder.maxScore}`
                     : ""}
-                </Badge>
+                </span>
               )}
             </div>
           </div>
 
           {autograder.output && (
-            <pre className="rounded-lg bg-[var(--surface-sunken)] border border-border/70 p-2.5 text-xs font-mono text-foreground/85 overflow-x-auto whitespace-pre-wrap">
+            <pre className="rounded-lg bg-[var(--surface-sunken)] p-2.5 text-xs font-mono text-foreground/85 overflow-x-auto whitespace-pre-wrap">
               {autograder.output}
             </pre>
           )}
 
           {autograder.tests.length > 0 && (
-            <div className="rounded-lg border border-border divide-y divide-border overflow-hidden">
+            <div className="divide-y divide-border border-y border-border">
               {autograder.tests.map((test, idx) => {
                 const key = `${test.name}-${idx}`;
                 const isOpen = expandedTests.has(key);
@@ -553,7 +556,7 @@ export function ExternalSubmissionCard({
                     <CollapsibleTrigger asChild>
                       <button
                         type="button"
-                        className="w-full px-3 py-2 flex items-center justify-between gap-2 text-left hover:bg-[var(--surface-hover)] cursor-pointer transition-colors"
+                        className="w-full px-2 py-2 flex items-center justify-between gap-2 text-left hover:bg-[var(--surface-hover)] cursor-pointer transition-colors duration-150"
                       >
                         <div className="flex items-center gap-2 min-w-0">
                           {isOpen ? (
@@ -570,20 +573,27 @@ export function ExternalSubmissionCard({
                             {test.name}
                           </span>
                         </div>
-                        <div className="flex items-center gap-1.5 shrink-0">
+                        <div className="flex items-center gap-2 shrink-0 text-xs tabular-nums">
                           {test.score != null && test.maxScore != null && (
-                            <span className="text-xs font-semibold tabular-nums text-muted-foreground">
+                            <span className="font-semibold text-secondary-foreground">
                               {test.score}/{test.maxScore}
                             </span>
                           )}
-                          <Badge variant={passed ? "success" : "destructive"}>
+                          <span
+                            className={cn(
+                              "font-medium",
+                              passed
+                                ? "text-[var(--status-success)]"
+                                : "text-[var(--status-error)]",
+                            )}
+                          >
                             {passed ? "Passed" : "Failed"}
-                          </Badge>
+                          </span>
                         </div>
                       </button>
                     </CollapsibleTrigger>
                     <CollapsibleContent>
-                      <div className="px-3 pb-3 pt-1 bg-[var(--surface-sunken)]/50 border-t border-border/60">
+                      <div className="px-3 pb-3 pt-2 bg-[var(--surface-sunken)]">
                         <pre className="text-xs font-mono text-foreground/85 whitespace-pre-wrap overflow-x-auto">
                           {test.output || "No output captured for this test."}
                         </pre>
@@ -603,24 +613,27 @@ export function ExternalSubmissionCard({
           className="p-4 space-y-2.5"
           data-testid="gradescope-regrades-section"
         >
-          <h4 className="text-[13px] font-semibold text-foreground flex items-center gap-1.5">
+          <h4 className="text-[13.5px] font-semibold text-foreground flex items-center gap-1.5">
             <MessageSquareWarning className="size-3.5 text-muted-foreground" />
-            Regrade Requests ({regrades.length})
+            Regrade Requests{" "}
+            <span className="font-normal tabular-nums text-muted-foreground">
+              ({regrades.length})
+            </span>
           </h4>
-          <div className="space-y-2">
+          <div className="divide-y divide-border border-t border-border">
             {regrades.map((rg) => (
               <div
                 key={rg.id}
-                className="rounded-lg border border-border/80 bg-[var(--surface-sunken)]/40 p-3 space-y-1.5 text-xs"
+                className="py-2.5 first:pt-2.5 last:pb-0 space-y-1 text-xs"
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="font-semibold text-foreground">
                     {rg.questionTitle ?? "Regrade Request"}
                   </span>
                   {rg.status && (
-                    <Badge variant="outline" className="capitalize">
+                    <span className="capitalize text-muted-foreground">
                       {rg.status}
-                    </Badge>
+                    </span>
                   )}
                 </div>
                 {rg.studentComment && (
@@ -647,35 +660,35 @@ export function ExternalSubmissionCard({
 
       {/* Archived Files for this External Submission */}
       {submission.files.length > 0 && (
-        <div className="p-3.5 space-y-2">
+        <div className="p-4 space-y-2">
           <p className="text-xs font-medium text-muted-foreground">
             Archived Files ({submission.files.length})
           </p>
-          <div className="divide-y divide-border rounded-lg border border-border/70 bg-background overflow-hidden">
+          <div className="divide-y divide-border border-t border-border">
             {submission.files.map((file) => {
               const kind = classifyFileKind(file.contentType, file.filename);
               return (
                 <div
                   key={file.id}
-                  className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 hover:bg-[var(--surface-hover)] transition-colors"
+                  className="flex flex-wrap items-center justify-between gap-2 py-2 px-1 hover:bg-[var(--surface-hover)] transition-colors duration-150"
                 >
                   <button
                     type="button"
                     onClick={() => onPreviewFile(file)}
-                    className="flex items-center gap-2.5 min-w-[150px] flex-1 text-left cursor-pointer"
+                    className="flex items-start gap-2.5 min-w-[150px] flex-1 text-left cursor-pointer"
                   >
-                    <div className="size-7 rounded-md bg-[var(--surface-sunken)] text-foreground flex items-center justify-center shrink-0">
+                    <span className="mt-0.5 text-muted-foreground shrink-0">
                       {kind === "code_text" ? (
-                        <FileCode2 className="size-3.5" />
+                        <FileCode2 className="size-4" />
                       ) : (
-                        <FileText className="size-3.5" />
+                        <FileText className="size-4" />
                       )}
-                    </div>
+                    </span>
                     <div className="min-w-0">
                       <p className="text-[13px] font-medium text-foreground truncate">
                         {file.displayName}
                       </p>
-                      <p className="text-[11px] text-muted-foreground tabular-nums">
+                      <p className="text-xs text-muted-foreground tabular-nums">
                         {formatFileRole(file.fileRole)} ·{" "}
                         {formatBytes(file.sizeBytes)}
                       </p>

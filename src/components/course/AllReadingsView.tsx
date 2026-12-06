@@ -145,9 +145,22 @@ export function libraryStatusVariant(
   return "warning";
 }
 
+/** Returns true only for exceptional states that warrant a semantic status badge. */
+export function isExceptionalLibraryStatus(
+  status: LibraryItem["status"],
+): boolean {
+  return (
+    status === "auth_required" ||
+    status === "paywalled" ||
+    status === "unreachable" ||
+    status === "failed" ||
+    status === "too_large"
+  );
+}
+
 const viewToggleClass = (active: boolean) =>
   cn(
-    "size-7 rounded-md inline-flex items-center justify-center cursor-pointer transition-[background-color,color] duration-[var(--duration-fast)] ease-[var(--ease-out-quart)] outline-none focus-visible:ring-2 focus-visible:ring-ring/40",
+    "size-7 rounded-md inline-flex items-center justify-center cursor-pointer transition-[background-color,color] duration-150 ease-[var(--ease-out-quart)] outline-none focus-visible:ring-2 focus-visible:ring-ring/40",
     active
       ? "bg-card text-foreground shadow-2xs"
       : "text-muted-foreground hover:text-foreground",
@@ -190,7 +203,7 @@ export function LibraryViewToggle({
 
 export function renderLibraryItemIcon(item: LibraryItem) {
   if (item.status === "streaming_embed") {
-    return <Film className="size-3.5 text-[var(--status-purple)]" />;
+    return <Film className="size-4 text-[var(--status-purple)]" />;
   }
   if (item.status === "external_platform") {
     const ext = getExternalPlatformBookmarkBadge({
@@ -201,32 +214,30 @@ export function renderLibraryItemIcon(item: LibraryItem) {
       anchorText: null,
     });
     if (ext.label === "Course Q&A") {
-      return (
-        <MessageSquareText className="size-3.5 text-[var(--status-info)]" />
-      );
+      return <MessageSquareText className="size-4 text-[var(--status-info)]" />;
     }
     if (ext.platformKind === "gradescope") {
-      return <FileCheck2 className="size-3.5 text-[var(--status-info)]" />;
+      return <FileCheck2 className="size-4 text-[var(--status-info)]" />;
     }
     if (ext.platformKind === "github") {
-      return <Code2 className="size-3.5 text-foreground/80" />;
+      return <Code2 className="size-4 text-foreground/80" />;
     }
     if (ext.platformKind === "hbsp" || ext.platformKind === "courseware") {
-      return <BookOpen className="size-3.5 text-[var(--status-warning)]" />;
+      return <BookOpen className="size-4 text-[var(--status-warning)]" />;
     }
-    return <Globe className="size-3.5 text-[var(--status-info)]" />;
+    return <Globe className="size-4 text-[var(--status-info)]" />;
   }
   if (item.category === "slides")
-    return <Presentation className="size-3.5 text-[var(--status-warning)]" />;
+    return <Presentation className="size-4 text-muted-foreground" />;
   if (item.category === "archived_articles")
-    return <Globe className="size-3.5 text-[var(--status-info)]" />;
+    return <Globe className="size-4 text-muted-foreground" />;
   if (item.category === "code_data")
-    return <FileCode2 className="size-3.5 text-[var(--status-purple)]" />;
+    return <FileCode2 className="size-4 text-muted-foreground" />;
   if (item.category === "images_media")
-    return <Image className="size-3.5 text-[var(--status-info)]" />;
+    return <Image className="size-4 text-muted-foreground" />;
   if (item.category === "bookmarks")
-    return <Lock className="size-3.5 text-[var(--status-warning)]" />;
-  return <FileText className="size-3.5 text-[var(--status-error)]/80" />;
+    return <Lock className="size-4 text-[var(--status-warning)]" />;
+  return <FileText className="size-4 text-muted-foreground" />;
 }
 
 export function AllReadingsView() {
@@ -383,88 +394,113 @@ export function AllReadingsView() {
         />
       ) : viewMode === "grid" ? (
         <div className="grid grid-cols-1 @lg:grid-cols-2 @3xl:grid-cols-3 gap-3">
-          {items.map((item) => (
-            <button
-              key={`${item.courseId}-${item.id}`}
-              type="button"
-              onClick={() => handleOpen(item)}
-              className="min-w-0 text-left rounded-xl border border-border bg-card p-3.5 shadow-[0_1px_2px_rgba(17,22,35,0.04)] dark:shadow-none cursor-pointer space-y-2 outline-none transition-[border-color,background-color] duration-[var(--duration-fast)] ease-[var(--ease-out-quart)] hover:border-[var(--border-strong)] hover:bg-[var(--surface-hover)] focus-visible:ring-2 focus-visible:ring-ring/40"
-            >
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-1.5 min-w-0">
-                  <span className="shrink-0">
-                    {renderLibraryItemIcon(item)}
-                  </span>
-                  <span className="text-xs font-semibold text-foreground/80 truncate">
-                    {courseCodeMap.get(item.courseId) ??
-                      `Course ${item.courseId}`}
-                  </span>
+          {items.map((item) => {
+            const exceptional = isExceptionalLibraryStatus(item.status);
+            const statusText = formatLibraryItemStatus(item.status, item);
+            return (
+              <button
+                key={`${item.courseId}-${item.id}`}
+                type="button"
+                onClick={() => handleOpen(item)}
+                className="min-w-0 text-left rounded-xl border border-border bg-card p-3.5 cursor-pointer space-y-1.5 outline-none transition-[background-color,border-color] duration-150 ease-[var(--ease-out-quart)] hover:border-[var(--border-strong)] hover:bg-[var(--surface-hover)] focus-visible:ring-2 focus-visible:ring-ring/40"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-1.5 min-w-0">
+                    <span className="shrink-0">
+                      {renderLibraryItemIcon(item)}
+                    </span>
+                    <span className="text-xs font-semibold text-secondary-foreground truncate">
+                      {courseCodeMap.get(item.courseId) ??
+                        `Course ${item.courseId}`}
+                    </span>
+                  </div>
+                  {exceptional ? (
+                    <Badge variant={libraryStatusVariant(item.status, item)}>
+                      {statusText}
+                    </Badge>
+                  ) : (
+                    <span className="text-xs text-muted-foreground shrink-0">
+                      {statusText}
+                    </span>
+                  )}
                 </div>
-                <Badge variant={libraryStatusVariant(item.status, item)}>
-                  {formatLibraryItemStatus(item.status, item)}
-                </Badge>
-              </div>
-              <p className="text-[13.5px] font-medium text-foreground line-clamp-2 leading-snug">
-                {item.title}
-              </p>
-              <p className="text-xs text-muted-foreground truncate tabular-nums">
-                {item.domain ?? item.filename ?? "Local archive"}
-                {item.sizeBytes ? ` · ${formatBytes(item.sizeBytes)}` : ""}
-              </p>
-            </button>
-          ))}
+                <p className="text-[13.5px] font-medium text-foreground line-clamp-2 leading-snug">
+                  {item.title}
+                </p>
+                <p className="text-xs text-muted-foreground truncate tabular-nums">
+                  {item.domain ?? item.filename ?? "Local archive"}
+                  {item.sizeBytes ? ` · ${formatBytes(item.sizeBytes)}` : ""}
+                </p>
+              </button>
+            );
+          })}
         </div>
       ) : (
         <Card className="divide-y divide-border overflow-hidden">
-          {items.map((item) => (
-            <div
-              key={`${item.courseId}-${item.id}`}
-              onClick={() => handleOpen(item)}
-              role="button"
-              tabIndex={0}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" || e.key === " ") {
-                  e.preventDefault();
-                  handleOpen(item);
-                }
-              }}
-              className="flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 cursor-pointer outline-none transition-colors duration-[var(--duration-fast)] hover:bg-[var(--surface-hover)] focus-visible:bg-[var(--surface-hover)]"
-            >
-              <div className="flex items-center gap-3 min-w-0 flex-1">
-                <div className="size-8 rounded-lg bg-[var(--surface-sunken)] flex items-center justify-center shrink-0">
-                  {renderLibraryItemIcon(item)}
-                </div>
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-2 min-w-0">
-                    <span className="shrink-0 text-xs font-semibold text-foreground/80">
-                      {courseCodeMap.get(item.courseId) ?? item.courseId}
-                    </span>
-                    <p className="text-[13.5px] font-medium text-foreground truncate min-w-0">
-                      {item.title}
+          {items.map((item) => {
+            const exceptional = isExceptionalLibraryStatus(item.status);
+            const statusText = formatLibraryItemStatus(item.status, item);
+            const relTime = item.updatedAt
+              ? formatRelativeTime(item.updatedAt)
+              : null;
+            return (
+              <div
+                key={`${item.courseId}-${item.id}`}
+                onClick={() => handleOpen(item)}
+                role="button"
+                tabIndex={0}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    handleOpen(item);
+                  }
+                }}
+                className="flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 cursor-pointer outline-none transition-colors duration-150 hover:bg-[var(--surface-hover)] focus-visible:bg-[var(--surface-hover)]"
+              >
+                <div className="flex items-start gap-2.5 min-w-0 flex-1">
+                  <span className="mt-0.5 shrink-0">
+                    {renderLibraryItemIcon(item)}
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span className="shrink-0 text-xs font-semibold text-secondary-foreground">
+                        {courseCodeMap.get(item.courseId) ?? item.courseId}
+                      </span>
+                      <p className="text-[13.5px] font-medium text-foreground truncate min-w-0">
+                        {item.title}
+                      </p>
+                    </div>
+                    <p className="text-xs text-muted-foreground truncate mt-0.5 tabular-nums">
+                      {item.domain ??
+                        item.filename ??
+                        item.localPath ??
+                        "External"}
+                      {item.sizeBytes
+                        ? ` · ${formatBytes(item.sizeBytes)}`
+                        : ""}
+                      {item.readingTimeMin
+                        ? ` · ${item.readingTimeMin} min read`
+                        : ""}
                     </p>
                   </div>
-                  <p className="text-xs text-muted-foreground truncate mt-0.5 tabular-nums">
-                    {item.domain ??
-                      item.filename ??
-                      item.localPath ??
-                      "External"}
-                    {item.sizeBytes ? ` · ${formatBytes(item.sizeBytes)}` : ""}
-                    {item.readingTimeMin
-                      ? ` · ${item.readingTimeMin} min read`
-                      : ""}
-                  </p>
+                </div>
+                <div className="flex items-center gap-2 shrink-0 text-xs tabular-nums text-muted-foreground">
+                  {exceptional ? (
+                    <Badge variant={libraryStatusVariant(item.status, item)}>
+                      {statusText}
+                    </Badge>
+                  ) : (
+                    <span>{statusText}</span>
+                  )}
+                  {relTime && (
+                    <span className="hidden @lg:inline">
+                      {!exceptional ? `· ${relTime}` : relTime}
+                    </span>
+                  )}
                 </div>
               </div>
-              <div className="flex items-center gap-2.5 shrink-0">
-                <Badge variant={libraryStatusVariant(item.status, item)}>
-                  {formatLibraryItemStatus(item.status, item)}
-                </Badge>
-                <span className="text-xs text-muted-foreground tabular-nums hidden @lg:inline">
-                  {formatRelativeTime(item.updatedAt)}
-                </span>
-              </div>
-            </div>
-          ))}
+            );
+          })}
         </Card>
       )}
     </div>

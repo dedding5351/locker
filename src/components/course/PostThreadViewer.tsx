@@ -6,20 +6,14 @@ import ReactMarkdown, {
 } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import rehypeHighlight from "rehype-highlight";
-import {
-  ExternalLink,
-  FolderOpen,
-  Megaphone,
-  MessageSquare,
-  UserCheck,
-} from "lucide-react";
+import { ExternalLink, FolderOpen } from "lucide-react";
 import { ipc, normalizeIpcError, openExternalUrl } from "../../lib/ipc";
 import type { LibraryItem, PostReplyDto } from "../../lib/types";
 import { formatDateTime } from "../../lib/aurora";
 import { fileManagerName } from "../../lib/platform";
 import { cn } from "@/lib/utils";
 import { useUiStore } from "../../stores/ui-store";
-import { Badge, Button, Skeleton } from "../ui";
+import { Button, Skeleton } from "../ui";
 import { MarkdownLink, ReferencedReadingsTray } from "../readers";
 
 const LOCKER_ASSET_URL_RE =
@@ -74,20 +68,29 @@ function ReplyBranch({
   return (
     <div
       className={cn(
-        depth > 0 ? "mt-2.5 pl-3.5 border-l border-border" : "mt-3",
+        depth > 0
+          ? "mt-3 pl-4 border-l border-[var(--border-strong)]"
+          : "py-4 first:pt-2.5 last:pb-0",
       )}
     >
-      <div className="rounded-lg bg-[var(--surface-sunken)] p-3 space-y-1.5">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <span className="text-[13px] font-semibold text-foreground">
+      <div className="space-y-1.5">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <div className="flex flex-wrap items-baseline gap-1.5">
+            <span className="text-[13.5px] font-semibold text-foreground">
               {reply.authorName ?? "Participant"}
             </span>
             {reply.isInstructor && (
-              <Badge variant="info">
-                <UserCheck className="size-3" />
-                Instructor
-              </Badge>
+              <>
+                <span
+                  aria-hidden="true"
+                  className="text-xs text-muted-foreground/50"
+                >
+                  ·
+                </span>
+                <span className="text-xs font-medium text-[var(--status-info)]">
+                  Instructor
+                </span>
+              </>
             )}
           </div>
           {reply.createdAt && (
@@ -107,14 +110,18 @@ function ReplyBranch({
           </ReactMarkdown>
         </div>
       </div>
-      {node.children.map((child) => (
-        <ReplyBranch
-          key={child.reply.id}
-          node={child}
-          depth={depth + 1}
-          markdownComponents={markdownComponents}
-        />
-      ))}
+      {node.children.length > 0 && (
+        <div className="space-y-3">
+          {node.children.map((child) => (
+            <ReplyBranch
+              key={child.reply.id}
+              node={child}
+              depth={depth + 1}
+              markdownComponents={markdownComponents}
+            />
+          ))}
+        </div>
+      )}
     </div>
   );
 }
@@ -181,16 +188,8 @@ export function PostThreadViewer({ postId }: { postId: number }) {
 
   return (
     <div className="h-full flex flex-col bg-background">
-      <div className="px-4 py-2.5 border-b border-border/70 bg-[var(--surface-sunken)] flex items-center justify-between gap-2 shrink-0">
-        <Badge variant={post.postType === "announcement" ? "info" : "purple"}>
-          {post.postType === "announcement" ? (
-            <Megaphone className="size-3" />
-          ) : (
-            <MessageSquare className="size-3" />
-          )}
-          {post.postType === "announcement" ? "Announcement" : "Discussion"}
-        </Badge>
-        <div className="flex items-center gap-1.5">
+      {(post.localMdPath || post.htmlUrl) && (
+        <div className="px-5 py-2 border-b border-border/70 flex items-center justify-end gap-1.5 shrink-0">
           {post.localMdPath && (
             <Button
               size="xs"
@@ -224,16 +223,29 @@ export function PostThreadViewer({ postId }: { postId: number }) {
             </Button>
           )}
         </div>
-      </div>
+      )}
 
       <div className="flex-1 overflow-y-auto px-5 py-5 space-y-5">
         <header>
           <h2 className="text-[20px] font-semibold leading-tight tracking-[-0.025em] text-foreground">
             {post.title}
           </h2>
-          <p className="mt-1.5 text-[13px] text-muted-foreground tabular-nums">
-            {post.authorName ?? "Course Staff"}
-            {post.postedAt ? ` · ${formatDateTime(post.postedAt)}` : ""}
+          <p className="mt-1.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[13px] text-muted-foreground tabular-nums">
+            <span className="font-medium text-secondary-foreground">
+              {post.postType === "announcement" ? "Announcement" : "Discussion"}
+            </span>
+            <span aria-hidden="true" className="text-muted-foreground/50">
+              ·
+            </span>
+            <span>{post.authorName ?? "Course Staff"}</span>
+            {post.postedAt && (
+              <>
+                <span aria-hidden="true" className="text-muted-foreground/50">
+                  ·
+                </span>
+                <span>{formatDateTime(post.postedAt)}</span>
+              </>
+            )}
           </p>
         </header>
 
@@ -281,14 +293,16 @@ export function PostThreadViewer({ postId }: { postId: number }) {
                 ({post.replies.length})
               </span>
             </h3>
-            {tree.map((node) => (
-              <ReplyBranch
-                key={node.reply.id}
-                node={node}
-                depth={0}
-                markdownComponents={markdownComponents}
-              />
-            ))}
+            <div className="mt-1 divide-y divide-border/80">
+              {tree.map((node) => (
+                <ReplyBranch
+                  key={node.reply.id}
+                  node={node}
+                  depth={0}
+                  markdownComponents={markdownComponents}
+                />
+              ))}
+            </div>
           </section>
         )}
       </div>

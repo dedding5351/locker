@@ -1,12 +1,6 @@
 import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import {
-  AlertTriangle,
-  Building2,
-  Globe,
-  KeyRound,
-  RefreshCw,
-} from "lucide-react";
+import { Globe, KeyRound, RefreshCw } from "lucide-react";
 import { ipc, normalizeIpcError } from "../../lib/ipc";
 import { useSyncStore } from "../../stores/sync-store";
 import { useUiStore } from "../../stores/ui-store";
@@ -83,6 +77,11 @@ export function SessionExpiredModal() {
     matchedAccount?.displayName ||
     targetUrl.replace(/^https?:\/\//i, "");
   const accountUser = matchedAccount?.userName ?? matchedAccount?.userEmail;
+  const secondaryContext =
+    accountUser ??
+    (targetUrl.replace(/^https?:\/\//i, "") !== accountLabel
+      ? targetUrl.replace(/^https?:\/\//i, "")
+      : null);
 
   async function handleSignInAndResume() {
     if (method === "pat" && !patToken.trim()) return;
@@ -130,29 +129,26 @@ export function SessionExpiredModal() {
         <DialogHeader>
           <DialogTitle>Your school session expired</DialogTitle>
           <DialogDescription>
-            Sync paused safely for {accountLabel} with your checkpoint
-            preserved. No downloaded files were lost.
+            Sync paused safely at your last checkpoint with all downloaded files
+            intact. Re-authenticate to continue.
           </DialogDescription>
         </DialogHeader>
 
-        <div className="space-y-3.5">
-          {/* Account Context Pill */}
-          <div className="rounded-lg border border-border bg-[var(--surface-sunken)] px-3 py-2.5 flex items-center gap-2.5">
-            <Building2 className="size-4 text-muted-foreground shrink-0" />
-            <div className="min-w-0">
-              <p className="text-[13px] font-semibold text-foreground truncate">
+        <div className="space-y-4">
+          <div className="border-y border-border py-3 space-y-1">
+            <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 text-[13.5px]">
+              <span className="font-semibold text-foreground">
                 {accountLabel}
-              </p>
-              <p className="text-xs text-muted-foreground truncate">
-                {targetUrl}
-                {accountUser ? ` · ${accountUser}` : ""}
-              </p>
+              </span>
+              {secondaryContext && (
+                <span className="text-xs text-muted-foreground truncate">
+                  · {secondaryContext}
+                </span>
+              )}
             </div>
-          </div>
-
-          <div className="flex items-start gap-2.5 p-3 rounded-lg border border-[var(--status-warning-border)] bg-[var(--status-warning-bg)] text-[var(--status-warning)] text-xs leading-relaxed">
-            <AlertTriangle className="size-4 shrink-0 mt-0.5" />
-            <span>{sessionExpired.reason}</span>
+            <p className="text-xs text-muted-foreground leading-relaxed">
+              {sessionExpired.reason}
+            </p>
           </div>
 
           <Tabs
@@ -197,18 +193,15 @@ export function SessionExpiredModal() {
           )}
 
           {error && (
-            <div
-              role="alert"
-              className="px-3 py-2 rounded-lg border border-[var(--status-error-border)] bg-[var(--status-error-bg)] text-[var(--status-error)] text-xs"
-            >
+            <p role="alert" className="text-xs text-[var(--status-error)]">
               {error}
-            </div>
+            </p>
           )}
         </div>
 
         <DialogFooter>
           <Button variant="outline" size="sm" onClick={dismissSessionExpired}>
-            Pause for Now
+            Cancel
           </Button>
           <Button
             variant="default"
@@ -217,7 +210,7 @@ export function SessionExpiredModal() {
             onClick={() => void handleSignInAndResume()}
           >
             {busy ? (
-              <RefreshCw className="size-3.5 animate-spin" />
+              <RefreshCw className="size-3.5 motion-safe:animate-spin" />
             ) : method === "pat" ? (
               <KeyRound className="size-3.5" />
             ) : (
@@ -226,8 +219,8 @@ export function SessionExpiredModal() {
             {busy
               ? "Re-authenticating…"
               : method === "pat"
-                ? "Save Token & Resume"
-                : "Sign in Again to Resume"}
+                ? "Save token & resume"
+                : "Sign in again to resume"}
           </Button>
         </DialogFooter>
       </DialogContent>

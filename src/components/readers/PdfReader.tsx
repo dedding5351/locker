@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import {
+  AlertTriangle,
   ChevronLeft,
   ChevronRight,
   ExternalLink,
@@ -21,7 +22,7 @@ import { truncateMiddlePath } from "../../lib/format";
 import { fileManagerName, revealInFileManagerLabel } from "../../lib/platform";
 import { useSyncStore } from "../../stores/sync-store";
 import { useUiStore } from "../../stores/ui-store";
-import { Badge, Button, Card, Separator } from "../ui";
+import { Button, Separator } from "../ui";
 
 export interface PdfReaderProps {
   title: string;
@@ -612,40 +613,61 @@ export function PdfReader({
             />
           </div>
         ) : (
-          <Card className="mx-auto w-full max-w-xl p-5 space-y-4">
-            <div className="flex items-start gap-3">
-              <div className="size-10 rounded-lg border border-[var(--status-error-border)] bg-[var(--status-error-bg)] text-[var(--status-error)] flex items-center justify-center shrink-0">
-                <FileText className="size-4" />
-              </div>
-              <div className="min-w-0 flex-1">
-                <div className="flex flex-wrap items-center gap-2">
-                  <Badge variant="destructive">PDF Document</Badge>
-                  {isDownloadFailed && (
-                    <Badge variant="warning">Download failed</Badge>
-                  )}
-                  {isDownloadPending && (
-                    <Badge variant="secondary">
-                      {normalizedDownloadStatus === "skipped"
-                        ? "Skipped"
-                        : "Not downloaded"}
-                    </Badge>
-                  )}
-                  {sizeBytes != null && (
-                    <span className="text-xs text-muted-foreground tabular-nums">
-                      {formatBytes(sizeBytes)}
+          <div className="mx-auto w-full max-w-xl rounded-xl bg-card p-5 space-y-3.5">
+            <div className="space-y-1.5">
+              <h2 className="text-[15px] font-semibold leading-snug tracking-[-0.015em] text-foreground break-words">
+                {title}
+              </h2>
+              <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-muted-foreground tabular-nums">
+                {isDownloadFailed || Boolean(renderError) ? (
+                  <AlertTriangle
+                    className="size-3.5 text-[var(--status-error)] shrink-0"
+                    aria-hidden="true"
+                  />
+                ) : (
+                  <FileText
+                    className="size-3.5 text-muted-foreground shrink-0"
+                    aria-hidden="true"
+                  />
+                )}
+                {isDownloadFailed ? (
+                  <span className="font-medium text-[var(--status-error)]">
+                    Download failed
+                  </span>
+                ) : isDownloadPending ? (
+                  <span className="font-medium text-secondary-foreground">
+                    {normalizedDownloadStatus === "skipped"
+                      ? "Skipped"
+                      : "Not downloaded"}
+                  </span>
+                ) : (
+                  <span className="font-medium text-secondary-foreground">
+                    PDF
+                  </span>
+                )}
+                {sizeBytes != null && (
+                  <>
+                    <span
+                      aria-hidden="true"
+                      className="text-muted-foreground/50"
+                    >
+                      ·
                     </span>
-                  )}
-                </div>
-                <h2 className="mt-1.5 text-[15px] font-semibold leading-snug tracking-[-0.015em] text-foreground break-words">
-                  {title}
-                </h2>
+                    <span>{formatBytes(sizeBytes)}</span>
+                  </>
+                )}
                 {localPath && (
-                  <p
-                    className="mt-1 text-xs text-muted-foreground"
-                    title={localPath}
-                  >
-                    {truncateMiddlePath(localPath, 64)}
-                  </p>
+                  <>
+                    <span
+                      aria-hidden="true"
+                      className="text-muted-foreground/50"
+                    >
+                      ·
+                    </span>
+                    <span title={localPath}>
+                      {truncateMiddlePath(localPath, 60)}
+                    </span>
+                  </>
                 )}
               </div>
             </div>
@@ -653,14 +675,14 @@ export function PdfReader({
             {visibleError && (
               <p
                 data-testid="pdf-error-message"
-                className="text-xs text-[var(--status-warning)] bg-[var(--status-warning-bg)] border border-[var(--status-warning-border)] px-3 py-2 rounded-md break-words"
+                className="rounded-lg bg-[var(--status-error-bg)] px-3 py-2 text-xs text-[var(--status-error)] break-words"
               >
                 {visibleError}
               </p>
             )}
 
             {extractedTextPreview && (
-              <div className="rounded-md bg-muted/40 border border-border p-3.5">
+              <div className="rounded-lg bg-[var(--surface-sunken)] p-3.5">
                 <p className="text-xs font-medium text-muted-foreground mb-1.5">
                   Indexed text excerpt
                 </p>
@@ -671,7 +693,7 @@ export function PdfReader({
             )}
 
             {!assetUrl && (
-              <p className="text-xs text-muted-foreground leading-relaxed">
+              <p className="text-[13px] text-muted-foreground leading-relaxed">
                 {isDownloadFailed ? (
                   "This PDF failed to download during sync, so no local copy is stored in your vault yet. Re-sync the course to retry downloading it."
                 ) : isDownloadPending ? (
@@ -690,7 +712,7 @@ export function PdfReader({
             )}
 
             {showSyncRecoveryActions && (
-              <div className="flex flex-wrap items-center gap-2 pt-1">
+              <div className="flex flex-wrap items-center gap-2 pt-0.5">
                 {courseId != null && (
                   <Button
                     size="sm"
@@ -719,7 +741,7 @@ export function PdfReader({
             )}
 
             {localPath && (
-              <div className="flex items-center gap-2 pt-1">
+              <div className="flex flex-wrap items-center gap-2 pt-0.5">
                 <Button
                   size="sm"
                   variant="default"
@@ -738,7 +760,7 @@ export function PdfReader({
                 </Button>
               </div>
             )}
-          </Card>
+          </div>
         )}
       </div>
     </div>

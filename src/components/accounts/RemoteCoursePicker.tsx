@@ -1,5 +1,5 @@
 import { useMemo, useState, type ReactNode } from "react";
-import { CheckCircle2, Search, Sparkles, X } from "lucide-react";
+import { CheckCircle2, Search, X } from "lucide-react";
 import type { RemoteCourseSummary } from "../../lib/types";
 import { formatRelativeTime } from "../../lib/aurora";
 import {
@@ -17,7 +17,6 @@ import { cn } from "@/lib/utils";
 import {
   Button,
   Checkbox,
-  FilterPills,
   Input,
   Select,
   SelectContent,
@@ -270,14 +269,33 @@ export function RemoteCoursePicker({
 
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-2.5">
-            <FilterPills
-              ariaLabel="Filter by availability"
-              options={availabilityOptions}
-              value={effectiveAvailabilityFilter}
-              onChange={setAvailabilityFilter}
-            />
+            <div
+              role="group"
+              aria-label="Filter by availability"
+              className="inline-flex flex-wrap items-center rounded-lg bg-[var(--surface-sunken)] p-0.5 border border-border/60"
+            >
+              {availabilityOptions.map((opt) => {
+                const selected = effectiveAvailabilityFilter === opt.id;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    aria-pressed={selected}
+                    onClick={() => setAvailabilityFilter(opt.id)}
+                    className={cn(
+                      "h-7 px-2.5 rounded-md text-xs whitespace-nowrap tabular-nums cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-ring/40 transition-[background-color,color,box-shadow] duration-[var(--duration-fast)] ease-[var(--ease-out-quart)]",
+                      selected
+                        ? "bg-card text-foreground font-medium shadow-2xs"
+                        : "text-muted-foreground hover:text-foreground",
+                    )}
+                  >
+                    {opt.label}
+                  </button>
+                );
+              })}
+            </div>
             {isAddMode && syncedCount > 0 && (
-              <span className="text-[13px] text-muted-foreground tabular-nums">
+              <span className="text-xs text-muted-foreground tabular-nums">
                 {syncedCount} in vault
               </span>
             )}
@@ -333,7 +351,6 @@ export function RemoteCoursePicker({
           errorSlot
         ) : groupedCourses.length === 0 ? (
           <div className="py-10 text-center space-y-2.5">
-            <Sparkles className="size-5 mx-auto text-muted-foreground" />
             <p className="text-[13.5px] font-medium text-foreground">
               {courses.length === 0
                 ? "No courses returned by this Canvas account."
@@ -363,7 +380,7 @@ export function RemoteCoursePicker({
                   >
                     {group.label}
                   </h3>
-                  <div className="flex items-center gap-2.5 text-[13px] text-muted-foreground tabular-nums">
+                  <div className="flex items-center gap-2.5 text-xs text-muted-foreground tabular-nums">
                     {selectableInGroup.length > 1 && (
                       <button
                         type="button"
@@ -380,7 +397,7 @@ export function RemoteCoursePicker({
                   </div>
                 </div>
 
-                <div className="divide-y divide-border overflow-hidden rounded-xl border border-border/80 bg-card">
+                <div className="divide-y divide-border border-y border-border/80">
                   {group.courses.map((c) => (
                     <RemoteCourseRow
                       key={c.id}
@@ -434,13 +451,13 @@ function RemoteCourseRow({
     <label
       title={display.fullTooltip}
       className={cn(
-        "group flex items-center gap-3 px-3.5 py-2.5 cursor-pointer",
+        "group flex items-center gap-3 px-2.5 py-2.5 cursor-pointer",
         "transition-colors duration-[var(--duration-fast)] ease-[var(--ease-out-quart)]",
         checked
-          ? "bg-accent/65"
+          ? "bg-accent/55"
           : inVault
-            ? "bg-[var(--surface-sunken)]/45 hover:bg-[var(--surface-hover)]"
-            : "bg-card hover:bg-[var(--surface-hover)]",
+            ? "bg-[var(--surface-sunken)]/35 hover:bg-[var(--surface-hover)]"
+            : "hover:bg-[var(--surface-hover)]",
         c.accessRestricted && "opacity-50 pointer-events-none",
       )}
     >

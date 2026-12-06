@@ -21,7 +21,6 @@ import {
   Play,
   Plug,
   RefreshCw,
-  Sparkles,
   Sun,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -51,14 +50,13 @@ import { cn } from "@/lib/utils";
 import { useSyncStore } from "../../stores/sync-store";
 import { isActionableUpdate, useUpdateStore } from "../../stores/update-store";
 import {
+  resolveEffectiveTheme,
   useUiStore,
   type AccentPreset,
   type SettingsTab,
 } from "../../stores/ui-store";
 import {
-  Badge,
   Button,
-  Card,
   Dialog,
   DialogContent,
   DialogDescription,
@@ -634,14 +632,14 @@ export function SettingsView() {
         </TabsContent>
 
         {/* Tab 2: Integrations (External Platforms & Gemini Notebook) */}
-        <TabsContent value="integrations" className="space-y-6">
+        <TabsContent value="integrations" className="space-y-8">
           <ExternalPlatformsSection />
           <GeminiNotebookSection />
         </TabsContent>
 
         {/* Tab 3: Vault Location & Live Folder Organizer */}
         <TabsContent value="vault" className="space-y-6">
-          <Card className="p-5 space-y-5">
+          <section className="space-y-5">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div className="flex-1 min-w-0">
                 <h2 className="text-[15px] font-semibold tracking-[-0.015em] text-foreground">
@@ -675,7 +673,7 @@ export function SettingsView() {
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
-              <div className="flex-1 min-w-[220px] flex items-center gap-2 px-3 h-8.5 rounded-lg bg-[var(--surface-sunken)] border border-border text-[13.5px] text-foreground truncate">
+              <div className="flex-1 min-w-[220px] flex items-center gap-2 px-3 h-9 rounded-lg bg-[var(--surface-sunken)] border border-border/80 text-[13.5px] text-foreground truncate">
                 <FolderOpen className="size-3.5 text-muted-foreground shrink-0" />
                 <span className="truncate" title={vaultRoot}>
                   {vaultRoot}
@@ -690,9 +688,13 @@ export function SettingsView() {
               </Button>
             </div>
 
-            <div className="grid grid-cols-1 @3xl:grid-cols-12 gap-5">
-              <div className="@3xl:col-span-7 space-y-3">
-                <div className="grid grid-cols-1 @lg:grid-cols-2 gap-2.5">
+            <div className="grid grid-cols-1 @3xl:grid-cols-12 gap-6 pt-1">
+              <div className="@3xl:col-span-7 space-y-4">
+                <div
+                  role="group"
+                  aria-label="Folder layout preset"
+                  className="divide-y divide-border rounded-lg border border-border overflow-hidden bg-card"
+                >
                   {PRESETS.map((p) => {
                     const active = preset === p.id;
                     return (
@@ -707,26 +709,33 @@ export function SettingsView() {
                           }
                         }}
                         className={cn(
-                          "text-left p-3 rounded-lg border cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-ring/40",
+                          "w-full flex items-center justify-between gap-3 px-3.5 py-2.5 text-left cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/40",
                           TRANSITION_SURFACE,
                           active
-                            ? "border-primary/45 bg-accent/60 shadow-[0_0_0_1px_color-mix(in_oklch,var(--primary)_18%,transparent)]"
-                            : "border-border bg-card hover:border-[var(--border-strong)] hover:bg-[var(--surface-hover)]",
+                            ? "bg-accent/55"
+                            : "bg-card hover:bg-[var(--surface-hover)]",
                         )}
                       >
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="text-[13.5px] font-semibold tracking-[-0.01em] text-foreground">
+                        <div className="min-w-0">
+                          <span className="block text-[13.5px] font-semibold tracking-[-0.01em] text-foreground">
                             {p.title}
                           </span>
-                          {active && (
-                            <span className="size-4 rounded-full bg-primary text-primary-foreground inline-flex items-center justify-center shrink-0">
-                              <Check className="size-2.5" />
-                            </span>
-                          )}
+                          <span className="block text-xs text-muted-foreground mt-0.5">
+                            {p.desc}
+                          </span>
                         </div>
-                        <p className="text-xs text-muted-foreground mt-1">
-                          {p.desc}
-                        </p>
+                        <span
+                          aria-hidden="true"
+                          className={cn(
+                            "size-4 rounded-full inline-flex items-center justify-center shrink-0 border",
+                            TRANSITION_SURFACE,
+                            active
+                              ? "border-primary bg-primary text-primary-foreground"
+                              : "border-[var(--border-strong)] bg-transparent text-transparent",
+                          )}
+                        >
+                          <Check className="size-2.5 stroke-[2.75]" />
+                        </span>
                       </button>
                     );
                   })}
@@ -763,13 +772,12 @@ export function SettingsView() {
                         {customTemplateError}
                       </p>
                     )}
-                    <div className="flex flex-wrap gap-1.5">
+                    <div className="flex flex-wrap items-center gap-1.5">
                       {TOKENS.map((tok) => (
-                        <Button
+                        <button
                           key={tok}
-                          size="xs"
-                          variant="outline"
-                          className="font-mono"
+                          type="button"
+                          className="h-6 px-2 rounded-md bg-[var(--surface-sunken)] border border-border/70 font-mono text-xs text-secondary-foreground hover:text-foreground hover:border-[var(--border-strong)] transition-[background-color,border-color,color] duration-[var(--duration-fast)] cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
                           onClick={() =>
                             setCustomTemplate((prev) =>
                               prev.endsWith("/") || !prev
@@ -779,13 +787,13 @@ export function SettingsView() {
                           }
                         >
                           {tok}
-                        </Button>
+                        </button>
                       ))}
                     </div>
                   </div>
                 )}
 
-                <div className="pt-1 flex items-center gap-2.5">
+                <div className="pt-1 flex flex-wrap items-center gap-3">
                   <Button
                     variant={layoutChanged ? "default" : "secondary"}
                     size="sm"
@@ -798,7 +806,13 @@ export function SettingsView() {
                     <ArrowRight className="size-3.5" />
                   </Button>
                   {layoutChanged && (
-                    <Badge variant="warning">Unsaved layout change</Badge>
+                    <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
+                      <span
+                        aria-hidden="true"
+                        className="size-1.5 rounded-full bg-[var(--status-warning)] shrink-0"
+                      />
+                      <span>Unsaved layout change</span>
+                    </span>
                   )}
                 </div>
               </div>
@@ -811,13 +825,13 @@ export function SettingsView() {
                 />
               </div>
             </div>
-          </Card>
+          </section>
         </TabsContent>
 
         {/* Tab 4: Sync & Readings */}
-        <TabsContent value="sync" className="space-y-6">
+        <TabsContent value="sync" className="space-y-8">
           {/* Automatic Sync & Course Discovery */}
-          <Card data-testid="settings-auto-sync-card" className="p-5 space-y-4">
+          <section data-testid="settings-auto-sync-card" className="space-y-4">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div className="flex-1 min-w-0">
                 <h2 className="text-[15px] font-semibold tracking-[-0.015em] text-foreground">
@@ -853,7 +867,7 @@ export function SettingsView() {
             </div>
 
             <div className="divide-y divide-border border-y border-border">
-              <div className="flex items-start justify-between gap-4 py-3">
+              <div className="flex items-start justify-between gap-4 py-3.5">
                 <label
                   htmlFor="settings-auto-sync-enabled"
                   className="cursor-pointer space-y-0.5"
@@ -898,7 +912,7 @@ export function SettingsView() {
 
               <div
                 className={cn(
-                  "py-3 space-y-2.5",
+                  "py-3.5 flex flex-wrap items-center justify-between gap-3",
                   !autoSyncEnabled && "opacity-55",
                 )}
               >
@@ -913,7 +927,7 @@ export function SettingsView() {
                 <div
                   role="group"
                   aria-label="Sync cadence"
-                  className="grid grid-cols-2 @lg:grid-cols-4 gap-2"
+                  className="inline-flex flex-wrap items-center rounded-lg bg-[var(--surface-sunken)] p-0.5 border border-border/60"
                 >
                   {AUTO_SYNC_CADENCE_OPTIONS.map((opt) => {
                     const active =
@@ -933,11 +947,11 @@ export function SettingsView() {
                           );
                         }}
                         className={cn(
-                          "px-3 py-2 rounded-lg border text-[13px] font-medium text-center cursor-pointer disabled:cursor-not-allowed outline-none focus-visible:ring-2 focus-visible:ring-ring/40",
+                          "h-7.5 px-3 rounded-md text-[13px] whitespace-nowrap cursor-pointer disabled:cursor-not-allowed outline-none focus-visible:ring-2 focus-visible:ring-ring/40",
                           TRANSITION_SURFACE,
                           active
-                            ? "border-primary/45 bg-accent/60 text-foreground shadow-[0_0_0_1px_color-mix(in_oklch,var(--primary)_18%,transparent)]"
-                            : "border-border bg-card text-secondary-foreground hover:border-[var(--border-strong)] hover:bg-[var(--surface-hover)]",
+                            ? "bg-card text-foreground font-medium shadow-2xs"
+                            : "text-muted-foreground hover:text-foreground",
                         )}
                       >
                         {opt.label}
@@ -947,20 +961,22 @@ export function SettingsView() {
                 </div>
               </div>
 
-              <div className="py-3 space-y-2.5">
+              <div className="py-3.5 flex flex-wrap items-center justify-between gap-3">
                 <div className="space-y-0.5">
                   <span className="block text-[13.5px] font-medium text-foreground">
                     Automatic course discovery
                   </span>
                   <span className="block text-xs text-muted-foreground">
-                    Detects newly published active classes on connected Canvas
-                    accounts each term.
+                    {AUTO_DISCOVER_OPTIONS.find(
+                      (o) => o.id === autoDiscoverCourses,
+                    )?.desc ??
+                      "Detects newly published active classes on connected Canvas accounts."}
                   </span>
                 </div>
                 <div
                   role="group"
                   aria-label="Automatic course discovery"
-                  className="grid grid-cols-1 @lg:grid-cols-3 gap-2"
+                  className="inline-flex flex-wrap items-center rounded-lg bg-[var(--surface-sunken)] p-0.5 border border-border/60"
                 >
                   {AUTO_DISCOVER_OPTIONS.map((opt) => {
                     const active = autoDiscoverCourses === opt.id;
@@ -978,33 +994,21 @@ export function SettingsView() {
                           );
                         }}
                         className={cn(
-                          "text-left p-2.5 rounded-lg border cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-ring/40",
+                          "h-7.5 px-3 rounded-md text-[13px] whitespace-nowrap cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-ring/40",
                           TRANSITION_SURFACE,
                           active
-                            ? "border-primary/45 bg-accent/60 shadow-[0_0_0_1px_color-mix(in_oklch,var(--primary)_18%,transparent)]"
-                            : "border-border bg-card hover:border-[var(--border-strong)] hover:bg-[var(--surface-hover)]",
+                            ? "bg-card text-foreground font-medium shadow-2xs"
+                            : "text-muted-foreground hover:text-foreground",
                         )}
                       >
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="text-[13px] font-semibold text-foreground">
-                            {opt.label}
-                          </span>
-                          {active && (
-                            <span className="size-4 rounded-full bg-primary text-primary-foreground inline-flex items-center justify-center shrink-0">
-                              <Check className="size-2.5" />
-                            </span>
-                          )}
-                        </div>
-                        <p className="text-xs text-muted-foreground mt-0.5">
-                          {opt.desc}
-                        </p>
+                        {opt.label}
                       </button>
                     );
                   })}
                 </div>
               </div>
 
-              <div className="flex items-start justify-between gap-4 py-3">
+              <div className="flex items-start justify-between gap-4 py-3.5">
                 <label
                   htmlFor="settings-auto-sync-external"
                   className="cursor-pointer space-y-0.5"
@@ -1076,19 +1080,19 @@ export function SettingsView() {
                 disabled={checkingDiscovery}
                 onClick={() => void handleCheckNewCoursesNow()}
               >
-                <Sparkles
+                <RefreshCw
                   className={cn(
                     "size-3.5",
-                    checkingDiscovery && "animate-pulse",
+                    checkingDiscovery && "animate-spin",
                   )}
                 />
                 {checkingDiscovery ? "Checking…" : "Check for new courses"}
               </Button>
             </div>
-          </Card>
+          </section>
 
-          {/* 3. Linked reading harvester (auto-saves on change) */}
-          <Card className="p-5 space-y-4">
+          {/* Linked reading harvester (auto-saves on change) */}
+          <section className="space-y-4">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div className="flex-1 min-w-0">
                 <h2 className="text-[15px] font-semibold tracking-[-0.015em] text-foreground">
@@ -1125,7 +1129,7 @@ export function SettingsView() {
             </div>
 
             <div className="divide-y divide-border border-y border-border">
-              <div className="flex items-start justify-between gap-4 py-3">
+              <div className="flex items-start justify-between gap-4 py-3.5">
                 <label
                   htmlFor="settings-harvest-pdfs"
                   className="cursor-pointer space-y-0.5"
@@ -1150,7 +1154,7 @@ export function SettingsView() {
                 />
               </div>
 
-              <div className="flex items-start justify-between gap-4 py-3">
+              <div className="flex items-start justify-between gap-4 py-3.5">
                 <label
                   htmlFor="settings-harvest-articles"
                   className="cursor-pointer space-y-0.5"
@@ -1175,7 +1179,7 @@ export function SettingsView() {
                 />
               </div>
 
-              <div className="flex items-start justify-between gap-4 py-3">
+              <div className="flex items-start justify-between gap-4 py-3.5">
                 <label
                   htmlFor="settings-harvest-course-site-pdfs"
                   className="cursor-pointer space-y-0.5"
@@ -1202,7 +1206,7 @@ export function SettingsView() {
                 />
               </div>
 
-              <div className="flex items-start justify-between gap-4 py-3">
+              <div className="flex items-start justify-between gap-4 py-3.5">
                 <label
                   htmlFor="settings-save-html"
                   className="cursor-pointer space-y-0.5"
@@ -1266,12 +1270,12 @@ export function SettingsView() {
                 </div>
               </div>
             </div>
-          </Card>
+          </section>
         </TabsContent>
 
         {/* Tab 5: Appearance */}
-        <TabsContent value="appearance" className="space-y-6">
-          <Card className="p-5 space-y-5">
+        <TabsContent value="appearance" className="space-y-8">
+          <section className="space-y-4">
             <div>
               <h2 className="text-[15px] font-semibold tracking-[-0.015em] text-foreground">
                 Appearance
@@ -1282,175 +1286,222 @@ export function SettingsView() {
               </p>
             </div>
 
-            <div className="space-y-2.5">
-              <h3 className="text-xs font-semibold text-muted-foreground">
-                Theme
-              </h3>
-              <div className="grid grid-cols-3 gap-2.5 max-w-md">
-                {(
-                  [
-                    { id: "system", label: "System", icon: Monitor },
-                    { id: "light", label: "Light", icon: Sun },
-                    { id: "dark", label: "Dark", icon: Moon },
-                  ] as const
-                ).map((opt) => {
-                  const Icon = opt.icon;
-                  const selected = theme === opt.id;
-                  return (
-                    <button
-                      key={opt.id}
-                      type="button"
-                      aria-pressed={selected}
-                      onClick={() => void handleThemeChange(opt.id)}
-                      className={cn(
-                        "flex flex-col items-center justify-center gap-2 py-4 rounded-lg border cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-ring/40",
-                        TRANSITION_SURFACE,
-                        selected
-                          ? "border-primary/45 bg-accent/60 text-accent-foreground font-semibold"
-                          : "border-border bg-card text-muted-foreground hover:text-foreground hover:border-[var(--border-strong)] hover:bg-[var(--surface-hover)]",
-                      )}
-                    >
-                      <Icon className="size-4" />
-                      <span className="text-[13.5px]">{opt.label}</span>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            <div className="space-y-2.5">
-              <h3
-                id="settings-accent-heading"
-                className="text-xs font-semibold text-muted-foreground"
-              >
-                Accent color
-              </h3>
-              <div
-                role="group"
-                aria-labelledby="settings-accent-heading"
-                className="grid grid-cols-2 @2xl:grid-cols-4 gap-2.5 max-w-3xl"
-              >
-                {ACCENT_OPTIONS.map((opt) => {
-                  const selected = accentPreset === opt.id;
-                  return (
-                    <button
-                      key={opt.id}
-                      type="button"
-                      aria-pressed={selected}
-                      onClick={() => setAccentPreset(opt.id)}
-                      className={cn(
-                        "flex items-center gap-2.5 px-3 py-2.5 rounded-lg border text-left cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-ring/40",
-                        TRANSITION_SURFACE,
-                        selected
-                          ? "border-primary/45 bg-accent/60 text-foreground font-semibold"
-                          : "border-border bg-card text-secondary-foreground hover:text-foreground hover:border-[var(--border-strong)] hover:bg-[var(--surface-hover)]",
-                      )}
-                    >
-                      <span
-                        aria-hidden="true"
-                        style={
-                          {
-                            "--swatch-light": opt.light,
-                            "--swatch-dark": opt.dark,
-                          } as CSSProperties
-                        }
-                        className="relative size-5 shrink-0 rounded-full bg-[var(--swatch-light)] dark:bg-[var(--swatch-dark)] shadow-[inset_0_0_0_1px_rgba(0,0,0,0.12)] inline-flex items-center justify-center"
-                      >
-                        {selected && (
-                          <Check className="size-3 text-white dark:text-[#091022] stroke-[3]" />
-                        )}
-                      </span>
-                      <span className="text-[13.5px] truncate">
-                        {opt.label}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            <div className="space-y-2.5">
-              <div>
-                <h3
-                  id="settings-term-style-heading"
-                  className="text-xs font-semibold text-muted-foreground"
-                >
-                  Term display style
-                </h3>
-                <p className="text-xs text-muted-foreground mt-0.5">
-                  Standardize institution-specific Canvas term codes (like{" "}
-                  <code className="font-mono text-foreground/80">2026.04</code>{" "}
-                  or <code className="font-mono text-foreground/80">FA26</code>)
-                  into one consistent format across sections, filters, and
-                  course headers.
-                </p>
-              </div>
-              <div
-                role="group"
-                aria-labelledby="settings-term-style-heading"
-                className="grid grid-cols-2 @2xl:grid-cols-4 gap-2.5 max-w-3xl"
-              >
-                {TERM_DISPLAY_STYLE_OPTIONS.map((opt) => {
-                  const selected = termDisplayStyle === opt.id;
-                  return (
-                    <button
-                      key={opt.id}
-                      type="button"
-                      aria-pressed={selected}
-                      onClick={() => void handleTermDisplayStyleChange(opt.id)}
-                      className={cn(
-                        "flex flex-col items-start gap-1 px-3 py-2.5 rounded-lg border text-left cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-ring/40",
-                        TRANSITION_SURFACE,
-                        selected
-                          ? "border-primary/45 bg-accent/60 text-foreground"
-                          : "border-border bg-card text-secondary-foreground hover:text-foreground hover:border-[var(--border-strong)] hover:bg-[var(--surface-hover)]",
-                      )}
-                    >
-                      <div className="w-full flex items-center justify-between gap-1.5">
-                        <span className="text-[13px] font-semibold truncate">
-                          {opt.label}
-                        </span>
-                        {selected && (
-                          <Check className="size-3.5 shrink-0 text-primary" />
-                        )}
-                      </div>
-                      <span className="text-xs font-mono text-muted-foreground">
-                        {opt.example}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-              {termPreviewExamples.length > 0 && (
-                <div
-                  data-testid="term-style-preview"
-                  className="max-w-3xl rounded-lg bg-[var(--surface-sunken)] border border-border/60 px-3 py-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground"
-                >
-                  <span className="font-medium text-foreground/80">
-                    Preview:
-                  </span>
-                  {termPreviewExamples.map((ex) => (
-                    <span
-                      key={ex.raw}
-                      className="inline-flex items-center gap-1"
-                    >
-                      <code className="font-mono text-muted-foreground/90">
-                        {ex.raw}
-                      </code>
-                      <ArrowRight className="size-3 text-muted-foreground/60" />
-                      <span className="font-medium text-foreground">
-                        {ex.formatted}
-                      </span>
-                    </span>
-                  ))}
+            <div className="divide-y divide-border border-y border-border">
+              {/* Theme segmented control */}
+              <div className="py-4 flex flex-wrap items-center justify-between gap-4">
+                <div className="space-y-0.5">
+                  <h3 className="text-[13.5px] font-medium text-foreground">
+                    Theme
+                  </h3>
+                  <p className="text-xs text-muted-foreground">
+                    {resolveEffectiveTheme(theme) === "dark"
+                      ? "Midnight Library dark palette active"
+                      : "Gallery Paper light palette active"}
+                  </p>
                 </div>
-              )}
-            </div>
-          </Card>
 
-          <Card
+                <div
+                  role="group"
+                  aria-label="Theme"
+                  className="inline-flex items-center rounded-lg bg-[var(--surface-sunken)] p-0.5 border border-border/60"
+                >
+                  {(
+                    [
+                      { id: "light", label: "Light", icon: Sun },
+                      { id: "dark", label: "Dark", icon: Moon },
+                      { id: "system", label: "System", icon: Monitor },
+                    ] as const
+                  ).map((opt) => {
+                    const Icon = opt.icon;
+                    const selected = theme === opt.id;
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        aria-pressed={selected}
+                        onClick={() => void handleThemeChange(opt.id)}
+                        className={cn(
+                          "h-8 px-3.5 rounded-md inline-flex items-center gap-1.5 text-[13px] cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-ring/40",
+                          TRANSITION_SURFACE,
+                          selected
+                            ? "bg-card text-foreground font-medium shadow-2xs"
+                            : "text-muted-foreground hover:text-foreground",
+                        )}
+                      >
+                        <Icon
+                          className="size-3.5 shrink-0"
+                          aria-hidden="true"
+                        />
+                        <span>{opt.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Accent swatches + quiet live preview strip */}
+              <div className="py-4 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-4">
+                  <div className="space-y-0.5">
+                    <h3
+                      id="settings-accent-heading"
+                      className="text-[13.5px] font-medium text-foreground"
+                    >
+                      Accent color
+                    </h3>
+                    <p className="text-xs text-muted-foreground">
+                      Tints primary controls, active navigation, and focus rings
+                      in both themes.
+                    </p>
+                  </div>
+
+                  <div
+                    role="group"
+                    aria-labelledby="settings-accent-heading"
+                    className="inline-flex flex-wrap items-center gap-1 rounded-lg bg-[var(--surface-sunken)] p-1 border border-border/60"
+                  >
+                    {ACCENT_OPTIONS.map((opt) => {
+                      const selected = accentPreset === opt.id;
+                      return (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          aria-pressed={selected}
+                          onClick={() => setAccentPreset(opt.id)}
+                          className={cn(
+                            "h-8 px-3 rounded-md inline-flex items-center gap-2 text-[13px] cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-ring/40",
+                            TRANSITION_SURFACE,
+                            selected
+                              ? "bg-card text-foreground font-medium shadow-2xs"
+                              : "text-muted-foreground hover:text-foreground",
+                          )}
+                        >
+                          <span
+                            aria-hidden="true"
+                            style={
+                              {
+                                "--swatch-light": opt.light,
+                                "--swatch-dark": opt.dark,
+                              } as CSSProperties
+                            }
+                            className="relative size-4 shrink-0 rounded-full bg-[var(--swatch-light)] dark:bg-[var(--swatch-dark)] shadow-[inset_0_0_0_1px_rgba(0,0,0,0.14)] inline-flex items-center justify-center"
+                          >
+                            {selected && (
+                              <Check className="size-2.5 text-white dark:text-[#091022] stroke-[3]" />
+                            )}
+                          </span>
+                          <span className="whitespace-nowrap">{opt.label}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Quiet live preview strip */}
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-[var(--surface-sunken)]/70 px-3.5 py-2 text-xs text-muted-foreground">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <span
+                      aria-hidden="true"
+                      className="size-2 rounded-full bg-primary shrink-0"
+                    />
+                    <span className="font-medium text-foreground">
+                      {ACCENT_OPTIONS.find((o) => o.id === accentPreset)
+                        ?.label ?? "Cobalt Ink"}
+                    </span>
+                    <span aria-hidden="true">·</span>
+                    <span className="truncate">
+                      Active selection &amp; links adapt automatically across
+                      light and dark surfaces
+                    </span>
+                  </div>
+                  <span className="font-medium text-accent-foreground bg-accent px-2 py-0.5 rounded text-xs shrink-0">
+                    Active state
+                  </span>
+                </div>
+              </div>
+
+              {/* Term display style */}
+              <div className="py-4 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-4">
+                  <div className="space-y-0.5 max-w-md">
+                    <h3
+                      id="settings-term-style-heading"
+                      className="text-[13.5px] font-medium text-foreground"
+                    >
+                      Term display style
+                    </h3>
+                    <p className="text-xs text-muted-foreground">
+                      Standardize institution-specific Canvas term codes (like{" "}
+                      <code className="font-mono text-foreground/80">
+                        2026.04
+                      </code>{" "}
+                      or{" "}
+                      <code className="font-mono text-foreground/80">FA26</code>
+                      ) into one consistent format.
+                    </p>
+                  </div>
+
+                  <div
+                    role="group"
+                    aria-labelledby="settings-term-style-heading"
+                    className="inline-flex flex-wrap items-center rounded-lg bg-[var(--surface-sunken)] p-0.5 border border-border/60"
+                  >
+                    {TERM_DISPLAY_STYLE_OPTIONS.map((opt) => {
+                      const selected = termDisplayStyle === opt.id;
+                      return (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          aria-pressed={selected}
+                          onClick={() =>
+                            void handleTermDisplayStyleChange(opt.id)
+                          }
+                          className={cn(
+                            "h-8 px-3 rounded-md text-[13px] whitespace-nowrap cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-ring/40",
+                            TRANSITION_SURFACE,
+                            selected
+                              ? "bg-card text-foreground font-medium shadow-2xs"
+                              : "text-muted-foreground hover:text-foreground",
+                          )}
+                        >
+                          {opt.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {termPreviewExamples.length > 0 && (
+                  <div
+                    data-testid="term-style-preview"
+                    className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground"
+                  >
+                    <span className="font-medium text-foreground/80">
+                      Preview:
+                    </span>
+                    {termPreviewExamples.map((ex) => (
+                      <span
+                        key={ex.raw}
+                        className="inline-flex items-center gap-1 tabular-nums"
+                      >
+                        <code className="font-mono text-muted-foreground/90">
+                          {ex.raw}
+                        </code>
+                        <ArrowRight className="size-3 text-muted-foreground/60" />
+                        <span className="font-medium text-foreground">
+                          {ex.formatted}
+                        </span>
+                      </span>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          </section>
+
+          <section
             data-testid="settings-launch-animation-card"
-            className="p-5 space-y-4"
+            className="space-y-3"
           >
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div className="flex-1 min-w-0">
@@ -1473,7 +1524,7 @@ export function SettingsView() {
               </Button>
             </div>
 
-            <div className="border-t border-border pt-3">
+            <div className="border-y border-border py-3.5">
               <div className="flex items-start justify-between gap-4">
                 <label
                   htmlFor="settings-launch-animation-enabled"
@@ -1494,7 +1545,7 @@ export function SettingsView() {
                 />
               </div>
             </div>
-          </Card>
+          </section>
         </TabsContent>
 
         {/* Tab 6: About & Updates */}

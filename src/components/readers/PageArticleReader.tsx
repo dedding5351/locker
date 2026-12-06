@@ -409,7 +409,7 @@ export function PageArticleReader({
   return (
     <div className="flex flex-col h-full bg-background">
       {/* Compact Header Toolbar */}
-      <div className="px-4 py-2 border-b border-border bg-[var(--surface-sunken)] flex flex-wrap items-center justify-between gap-2 shrink-0">
+      <div className="px-4 py-2 border-b border-border/70 bg-background flex flex-wrap items-center justify-between gap-2 shrink-0">
         <Tabs
           value={mode}
           onValueChange={(next) => {
@@ -457,13 +457,19 @@ export function PageArticleReader({
 
       {/* Document Scroll Area */}
       <div className="flex-1 overflow-y-auto px-5 py-5 space-y-5">
-        <header className="max-w-[68ch]">
-          <HeadingTag className="text-lg font-semibold tracking-tight text-foreground">
+        <header className="max-w-[65ch]">
+          <HeadingTag
+            className={
+              headingLevel === "h1"
+                ? "text-[22px] font-semibold leading-tight tracking-[-0.025em] text-foreground"
+                : "text-[18px] font-semibold leading-snug tracking-[-0.02em] text-foreground"
+            }
+          >
             {title}
           </HeadingTag>
           {subtitle && (
             <p
-              className="mt-0.5 text-xs text-muted-foreground"
+              className="mt-1 text-[13px] text-muted-foreground"
               title={subtitle}
             >
               {truncateMiddlePath(subtitle, 64)}
@@ -511,12 +517,12 @@ export function PageArticleReader({
               <Collapsible
                 open={outlineOpen}
                 onOpenChange={setOutlineOpen}
-                className="max-w-[68ch] rounded-lg border border-border/80 bg-[var(--surface-sunken)]"
+                className="max-w-[65ch] rounded-lg bg-[var(--surface-sunken)]"
               >
                 <CollapsibleTrigger asChild>
                   <button
                     type="button"
-                    className="w-full flex items-center gap-2 px-3 py-2 text-left text-[13px] font-medium text-foreground cursor-pointer rounded-lg hover:bg-[var(--surface-hover)] outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
+                    className="w-full flex items-center gap-2 px-3 py-2 text-left text-[13px] font-medium text-foreground cursor-pointer rounded-lg hover:bg-[var(--surface-hover)] transition-colors duration-150 outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
                   >
                     {outlineOpen ? (
                       <ChevronDown className="size-3.5 text-muted-foreground" />
@@ -578,7 +584,7 @@ export function PageArticleReader({
                           {children}
                         </MarkdownLink>
                         {badge && (
-                          <span className="inline-block px-1.5 py-0.5 rounded border border-border bg-muted text-xs font-medium leading-none text-muted-foreground no-underline select-none">
+                          <span className="inline-block px-1.5 py-0.5 rounded-sm bg-[var(--surface-sunken)] text-[11.5px] font-medium leading-none text-muted-foreground no-underline select-none">
                             {badge.label}
                           </span>
                         )}

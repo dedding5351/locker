@@ -17,7 +17,6 @@ import {
   RotateCcw,
   Search,
   ShieldCheck,
-  Sparkles,
   Youtube,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -50,7 +49,6 @@ import { cn } from "@/lib/utils";
 import { useNotebookStore } from "../../stores/notebook-store";
 import { useUiStore } from "../../stores/ui-store";
 import {
-  Badge,
   Button,
   Checkbox,
   Collapsible,
@@ -1419,9 +1417,9 @@ export function GeminiNotebookModal() {
                               options={SCOPE_OPTIONS}
                               value={appendScopeKind}
                               onChange={handleAppendScopeChange}
-                              variant="primary"
+                              variant="tonal"
                               size="sm"
-                              className="rounded-lg bg-[var(--surface-sunken)] p-0.5"
+                              className="rounded-lg bg-[var(--surface-sunken)] p-0.5 border border-border/60"
                             />
                           </div>
                         </div>
@@ -1528,9 +1526,9 @@ export function GeminiNotebookModal() {
                         {appendScopeKind === "custom" && (
                           <div
                             data-testid="notebook-append-custom-picker"
-                            className="rounded-lg bg-[var(--surface-sunken)]/60 border border-border/60 p-2.5 space-y-2"
+                            className="rounded-lg bg-[var(--surface-sunken)]/55 border border-border/60 overflow-hidden"
                           >
-                            <div className="flex flex-wrap items-center gap-2">
+                            <div className="flex flex-wrap items-center gap-2 p-2.5">
                               <div className="relative flex-1 min-w-[160px]">
                                 <Search className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 size-3.5 text-muted-foreground" />
                                 <Input
@@ -1539,7 +1537,7 @@ export function GeminiNotebookModal() {
                                     setAppendCustomSearch(e.target.value)
                                   }
                                   placeholder="Filter files, pages, assignments, posts..."
-                                  className="pl-8 h-8 text-[13px]"
+                                  className="pl-8 h-8 text-[13px] bg-card"
                                 />
                               </div>
                               <div className="flex items-center gap-2.5 text-[13px] shrink-0">
@@ -1582,7 +1580,7 @@ export function GeminiNotebookModal() {
                               </div>
                             </div>
 
-                            <div className="max-h-40 overflow-y-auto rounded-md border border-border/60 bg-card divide-y divide-border/60">
+                            <div className="max-h-40 overflow-y-auto border-t border-border/60 bg-card divide-y divide-border/60">
                               {filteredAppendCustomCatalog.length === 0 ? (
                                 <p className="px-3 py-3 text-[13px] text-muted-foreground text-center">
                                   No matching items in this course.
@@ -1922,16 +1920,17 @@ export function GeminiNotebookModal() {
                                   {src.displayName}
                                 </span>
                               </div>
-                              <div className="flex items-center gap-2 shrink-0">
-                                <span className="text-xs text-muted-foreground tabular-nums">
+                              <div className="flex items-center gap-2 shrink-0 text-xs text-muted-foreground tabular-nums">
+                                <span>
                                   {formatWordEstimate(src.estimatedWords)}
                                 </span>
-                                <Badge variant="outline">
+                                <span aria-hidden="true">·</span>
+                                <span>
                                   {formatSourceKindLabel(
                                     src.kind,
                                     src.mimeType,
                                   )}
-                                </Badge>
+                                </span>
                               </div>
                             </div>
                           ))}
@@ -1966,7 +1965,7 @@ export function GeminiNotebookModal() {
                       variant="outline"
                       onClick={() => openCreateModal(courseId)}
                     >
-                      <Sparkles className="size-3.5" />
+                      <Plus className="size-3.5" />
                       Create Fresh Notebook Instead
                     </Button>
                   </div>
@@ -2079,9 +2078,9 @@ export function GeminiNotebookModal() {
                     options={SCOPE_OPTIONS}
                     value={scopeKind}
                     onChange={handleScopeChange}
-                    variant="primary"
+                    variant="tonal"
                     size="sm"
-                    className="rounded-lg bg-[var(--surface-sunken)] p-0.5"
+                    className="rounded-lg bg-[var(--surface-sunken)] p-0.5 border border-border/60"
                   />
                 </div>
               </div>
@@ -2161,16 +2160,16 @@ export function GeminiNotebookModal() {
               {scopeKind === "custom" && (
                 <div
                   data-testid="notebook-custom-picker"
-                  className="rounded-lg bg-[var(--surface-sunken)]/60 border border-border/60 p-2.5 space-y-2"
+                  className="rounded-lg bg-[var(--surface-sunken)]/55 border border-border/60 overflow-hidden"
                 >
-                  <div className="flex flex-wrap items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2 p-2.5">
                     <div className="relative flex-1 min-w-[160px]">
                       <Search className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 size-3.5 text-muted-foreground" />
                       <Input
                         value={customSearch}
                         onChange={(e) => setCustomSearch(e.target.value)}
                         placeholder="Filter files, pages, assignments, posts..."
-                        className="pl-8 h-8 text-[13px]"
+                        className="pl-8 h-8 text-[13px] bg-card"
                       />
                     </div>
                     <div className="flex items-center gap-2.5 text-[13px] shrink-0">
@@ -2198,7 +2197,7 @@ export function GeminiNotebookModal() {
                     </div>
                   </div>
 
-                  <div className="max-h-40 overflow-y-auto rounded-md border border-border/60 bg-card divide-y divide-border/60">
+                  <div className="max-h-40 overflow-y-auto border-t border-border/60 bg-card divide-y divide-border/60">
                     {filteredCustomCatalog.length === 0 ? (
                       <p className="px-3 py-3 text-[13px] text-muted-foreground text-center">
                         No matching items in this course.
@@ -2611,9 +2610,9 @@ export function GeminiNotebookModal() {
                               )}
                             </div>
                           </div>
-                          <Badge variant="outline" className="shrink-0">
+                          <span className="shrink-0 text-xs text-muted-foreground">
                             {formatSourceKindLabel(src.kind, src.mimeType)}
-                          </Badge>
+                          </span>
                         </div>
                       ))}
                     </div>
@@ -2648,9 +2647,9 @@ export function GeminiNotebookModal() {
                                   {skip.message}
                                 </span>
                               </div>
-                              <Badge variant="warning" className="shrink-0">
+                              <span className="shrink-0 text-xs font-medium text-[var(--status-warning)]">
                                 {formatSkippedReasonLabel(skip.reason)}
-                              </Badge>
+                              </span>
                             </div>
                           ))}
                           {plan.warnings
@@ -2902,7 +2901,7 @@ export function GeminiNotebookModal() {
                   {submitting ? (
                     <Loader2 className="size-3.5 animate-spin" />
                   ) : (
-                    <Sparkles className="size-3.5" />
+                    <Plus className="size-3.5" />
                   )}
                   {appendTotalSelected === 1
                     ? "Add 1 Source"
@@ -2973,7 +2972,7 @@ export function GeminiNotebookModal() {
                   {submitting ? (
                     <Loader2 className="size-3.5 animate-spin" />
                   ) : (
-                    <Sparkles className="size-3.5" />
+                    <BookMarked className="size-3.5" />
                   )}
                   {isSplitSelected
                     ? "Create 2 Notebooks"

@@ -6,7 +6,7 @@ import type { PostType } from "../../lib/types";
 import { formatDate } from "../../lib/aurora";
 import { cn } from "@/lib/utils";
 import { useUiStore } from "../../stores/ui-store";
-import { Badge, Button, Card, EmptyState, FilterPills, Skeleton } from "../ui";
+import { Button, Card, EmptyState, FilterPills, Skeleton } from "../ui";
 
 const POST_FILTERS: Array<{ id: "all" | PostType; label: string }> = [
   { id: "all", label: "All posts" },
@@ -117,43 +117,54 @@ export function PostsTab({ courseId }: PostsTabProps) {
                   }
                 }}
                 className={cn(
-                  "px-4 py-3 space-y-1.5 border-l-2 cursor-pointer outline-none transition-[background-color,border-color] duration-[var(--duration-fast)] ease-[var(--ease-out-quart)] focus-visible:bg-[var(--surface-hover)]",
+                  "px-4 py-3 space-y-1 border-l-2 cursor-pointer outline-none transition-[background-color,border-color] duration-150 ease-[var(--ease-out-quart)] focus-visible:bg-[var(--surface-hover)]",
                   isActive
                     ? "bg-accent/60 border-l-primary"
                     : "border-l-transparent hover:bg-[var(--surface-hover)]",
                 )}
               >
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
-                    <Badge
-                      variant={
-                        post.postType === "announcement" ? "info" : "purple"
-                      }
-                    >
-                      {post.postType === "announcement"
-                        ? "Announcement"
-                        : "Discussion"}
-                    </Badge>
-                    <span className="text-xs text-muted-foreground">
-                      {post.authorName ?? "Course Staff"}
-                    </span>
-                  </div>
-                  <div className="flex items-center gap-3 text-xs text-muted-foreground tabular-nums">
-                    {post.replyCount > 0 && (
+                <p className="text-[13.5px] font-semibold leading-snug text-foreground">
+                  {post.title}
+                </p>
+                <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-muted-foreground tabular-nums">
+                  <span className="font-medium text-secondary-foreground">
+                    {post.postType === "announcement"
+                      ? "Announcement"
+                      : "Discussion"}
+                  </span>
+                  <span aria-hidden="true" className="text-muted-foreground/50">
+                    ·
+                  </span>
+                  <span>{post.authorName ?? "Course Staff"}</span>
+                  {post.postedAt && (
+                    <>
+                      <span
+                        aria-hidden="true"
+                        className="text-muted-foreground/50"
+                      >
+                        ·
+                      </span>
+                      <span>{formatDate(post.postedAt)}</span>
+                    </>
+                  )}
+                  {post.replyCount > 0 && (
+                    <>
+                      <span
+                        aria-hidden="true"
+                        className="text-muted-foreground/50"
+                      >
+                        ·
+                      </span>
                       <span className="inline-flex items-center gap-1">
                         <MessageSquare className="size-3" />
                         {post.replyCount}{" "}
                         {post.replyCount === 1 ? "reply" : "replies"}
                       </span>
-                    )}
-                    {post.postedAt && <span>{formatDate(post.postedAt)}</span>}
-                  </div>
+                    </>
+                  )}
                 </div>
-                <p className="text-[13.5px] font-semibold text-foreground">
-                  {post.title}
-                </p>
                 {post.excerpt && (
-                  <p className="text-xs text-muted-foreground line-clamp-2 leading-relaxed">
+                  <p className="pt-0.5 text-xs text-muted-foreground line-clamp-2 leading-relaxed">
                     {post.excerpt}
                   </p>
                 )}

@@ -65,8 +65,8 @@ export function AddAccountDialog() {
         if (!open) cancelAddAccountModal();
       }}
     >
-      <DialogContent className="max-w-lg">
-        <DialogHeader>
+      <DialogContent className="max-w-lg p-6 gap-5">
+        <DialogHeader className="space-y-1">
           <DialogTitle>
             {isReconnect ? "Reconnect Canvas Account" : "Add Canvas Account"}
           </DialogTitle>
@@ -92,7 +92,7 @@ export function AddAccountDialog() {
           onConnected={handleConnected}
         />
 
-        <DialogFooter className="border-t border-border pt-3 justify-between">
+        <DialogFooter className="border-t border-border/70 pt-3.5 sm:justify-between">
           {canReturnToCourses ? (
             <Button variant="ghost" size="sm" onClick={cancelAddAccountModal}>
               <ArrowLeft className="size-3.5" />
@@ -101,7 +101,7 @@ export function AddAccountDialog() {
           ) : (
             <span aria-hidden="true" />
           )}
-          <Button variant="outline" size="sm" onClick={cancelAddAccountModal}>
+          <Button variant="ghost" size="sm" onClick={cancelAddAccountModal}>
             Cancel
           </Button>
         </DialogFooter>

@@ -385,10 +385,7 @@ export function AddCoursesDialog() {
 
         {/* Body */}
         {!accountsLoading && accounts.length === 0 ? (
-          <div className="px-6 py-12 text-center space-y-3.5 flex-1">
-            <div className="mx-auto size-10 rounded-lg bg-accent text-accent-foreground flex items-center justify-center">
-              <Globe className="size-5" />
-            </div>
+          <div className="px-6 py-12 text-center space-y-3 flex-1">
             <div className="space-y-1">
               <p className="text-[15px] font-semibold tracking-[-0.015em] text-foreground">
                 Connect a Canvas account to browse courses
@@ -414,23 +411,20 @@ export function AddCoursesDialog() {
           </div>
         ) : activeAccount && !accountReady ? (
           <div className="px-6 py-10 text-center space-y-3.5 flex-1">
-            <div className="mx-auto max-w-md rounded-lg border border-[var(--status-warning-border)] bg-[var(--status-warning-bg)] p-4 text-left">
-              <div className="flex items-start gap-2.5 text-[var(--status-warning)]">
-                <AlertTriangle className="size-4 shrink-0 mt-0.5" />
-                <div className="space-y-0.5">
-                  <p className="text-[13.5px] font-medium">
-                    {activeAccount.displayName} is{" "}
-                    {activeAccount.sessionState === "expired"
-                      ? "expired"
-                      : "disconnected"}
-                    .
-                  </p>
-                  <p className="text-xs">
-                    Reconnect this account to fetch remote courses and archive
-                    new classes.
-                  </p>
-                </div>
-              </div>
+            <div className="mx-auto max-w-md space-y-1">
+              <p className="text-[15px] font-semibold text-foreground inline-flex items-center justify-center gap-2">
+                <AlertTriangle className="size-4 text-[var(--status-warning)] shrink-0" />
+                <span>
+                  {activeAccount.displayName} is{" "}
+                  {activeAccount.sessionState === "expired"
+                    ? "expired"
+                    : "disconnected"}
+                </span>
+              </p>
+              <p className="text-[13.5px] text-muted-foreground">
+                Reconnect this account to fetch remote courses and archive new
+                classes.
+              </p>
             </div>
             <Button
               size="sm"

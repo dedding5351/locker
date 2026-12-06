@@ -1,9 +1,7 @@
 import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-  Award,
   Briefcase,
-  Calendar,
   ExternalLink,
   FolderOpen,
   Link2,
@@ -17,7 +15,6 @@ import { formatDate, getFileExtension } from "../../lib/aurora";
 import { fileManagerName } from "../../lib/platform";
 import { formatSyncStatus } from "../../lib/format";
 import {
-  formatScoreOrGrade,
   getAssignmentSourceBadges,
   getPlatformInfo,
 } from "../../lib/external-platforms";
@@ -34,9 +31,9 @@ import {
   parseTerm,
   type TermLikeCourse,
 } from "../../lib/term";
+import { cn } from "@/lib/utils";
 import { useUiStore } from "../../stores/ui-store";
 import {
-  Badge,
   Button,
   Card,
   EmptyState,
@@ -85,6 +82,79 @@ function matchesCompositeSubmissionFilter(
     default:
       return true;
   }
+}
+
+function renderCalmGlobalGrade(
+  score: number | null | undefined,
+  pointsPossible: number | null | undefined,
+  grade: string | null | undefined,
+  isMissingZero: boolean,
+) {
+  const trimmedGrade = grade?.trim() || null;
+  if (score != null && pointsPossible != null) {
+    const showLetter = trimmedGrade && trimmedGrade !== String(score);
+    return (
+      <span className="inline-flex items-baseline gap-1.5 tabular-nums">
+        <span
+          className={cn(
+            "text-[13.5px] font-semibold",
+            isMissingZero ? "text-[var(--status-error)]" : "text-foreground",
+          )}
+        >
+          {`${score}/${pointsPossible}`}
+        </span>
+        {showLetter && (
+          <>
+            <span
+              aria-hidden="true"
+              className="text-xs text-muted-foreground/50"
+            >
+              ·
+            </span>
+            <span className="text-[13.5px] font-medium text-secondary-foreground">
+              {trimmedGrade}
+            </span>
+          </>
+        )}
+      </span>
+    );
+  }
+  if (score != null) {
+    const showLetter = trimmedGrade && trimmedGrade !== String(score);
+    return (
+      <span className="inline-flex items-baseline gap-1.5 tabular-nums">
+        <span
+          className={cn(
+            "text-[13.5px] font-semibold",
+            isMissingZero ? "text-[var(--status-error)]" : "text-foreground",
+          )}
+        >
+          {`${score} pts`}
+        </span>
+        {showLetter && (
+          <>
+            <span
+              aria-hidden="true"
+              className="text-xs text-muted-foreground/50"
+            >
+              ·
+            </span>
+            <span className="text-[13.5px] font-medium text-secondary-foreground">
+              {trimmedGrade}
+            </span>
+          </>
+        )}
+      </span>
+    );
+  }
+  if (trimmedGrade) {
+    return (
+      <span className="text-[13.5px] font-semibold tabular-nums text-foreground">
+        {trimmedGrade}
+      </span>
+    );
+  }
+  return null;
 }
 
 function formatWorkflowState(state: string | null | undefined): string {
@@ -666,7 +736,7 @@ export function GlobalMyWorkView() {
 
             return (
               <div key={rowKey} data-testid={`global-submission-row-${rowKey}`}>
-                <div className="flex flex-wrap items-center justify-between gap-4 px-4 py-3 transition-colors duration-[var(--duration-fast)] hover:bg-[var(--surface-hover)] focus-within:bg-[var(--surface-hover)]">
+                <div className="flex flex-wrap items-center justify-between gap-4 px-4 py-3 transition-colors duration-150 hover:bg-[var(--surface-hover)] focus-within:bg-[var(--surface-hover)]">
                   <div
                     onClick={handleActivateRow}
                     role="button"
@@ -682,11 +752,21 @@ export function GlobalMyWorkView() {
                     }}
                     className="min-w-0 flex-1 space-y-1 cursor-pointer outline-none"
                   >
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="text-[13px] font-semibold text-foreground/85">
+                    <p className="text-[13.5px] font-semibold text-foreground truncate">
+                      {entry.assignmentName}
+                    </p>
+
+                    <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-muted-foreground tabular-nums">
+                      <span className="font-medium text-secondary-foreground">
                         {entry.courseCode ||
                           entry.courseName ||
                           "External Course"}
+                      </span>
+                      <span
+                        aria-hidden="true"
+                        className="text-muted-foreground/50"
+                      >
+                        ·
                       </span>
                       {(() => {
                         const course =
@@ -700,45 +780,58 @@ export function GlobalMyWorkView() {
                           course ? dateLookup(course) : undefined,
                         );
                         return (
-                          <span
-                            title={formatTermTooltip(formatted, [rawTerm])}
-                            className="text-xs text-muted-foreground"
-                          >
+                          <span title={formatTermTooltip(formatted, [rawTerm])}>
                             {formatted}
                           </span>
                         );
                       })()}
-                      {entry.submittedAt && (
-                        <span className="inline-flex items-center gap-1 text-xs text-muted-foreground tabular-nums">
-                          <Calendar className="size-3" />
-                          {formatDate(entry.submittedAt)}
-                        </span>
-                      )}
-                    </div>
-                    <div className="flex flex-wrap items-center gap-2">
-                      <p className="text-[13.5px] font-semibold text-foreground truncate">
-                        {entry.assignmentName}
-                      </p>
                       {isTrulyStandalone && (
-                        <Badge
-                          variant="outline"
-                          data-testid="standalone-external-badge"
-                        >
-                          Standalone · {platformInfo.label}
-                        </Badge>
+                        <>
+                          <span
+                            aria-hidden="true"
+                            className="text-muted-foreground/50"
+                          >
+                            ·
+                          </span>
+                          <span
+                            data-testid="standalone-external-badge"
+                            className="text-secondary-foreground"
+                          >
+                            Standalone · {platformInfo.label}
+                          </span>
+                        </>
                       )}
                       {sourceBadges.map((sb) => (
-                        <Badge key={sb.key} variant={sb.variant}>
-                          {sb.label}
-                        </Badge>
+                        <span
+                          key={sb.key}
+                          className="inline-flex items-center gap-1.5"
+                        >
+                          <span
+                            aria-hidden="true"
+                            className="text-muted-foreground/50"
+                          >
+                            ·
+                          </span>
+                          <span className="text-secondary-foreground">
+                            {sb.label}
+                          </span>
+                        </span>
                       ))}
                       {isCourseLinkedUnassigned && (
-                        <Badge
-                          variant="outline"
-                          data-testid="course-linked-unassigned-badge"
-                        >
-                          Unlinked Assignment
-                        </Badge>
+                        <>
+                          <span
+                            aria-hidden="true"
+                            className="text-muted-foreground/50"
+                          >
+                            ·
+                          </span>
+                          <span
+                            data-testid="course-linked-unassigned-badge"
+                            className="font-medium text-[var(--status-warning)]"
+                          >
+                            Unlinked Assignment
+                          </span>
+                        </>
                       )}
                       {(entry.externalSubmissionCount ?? 0) > 0 &&
                         !isCourseLinkedUnassigned &&
@@ -747,27 +840,52 @@ export function GlobalMyWorkView() {
                             b.key === "attached_locally" ||
                             b.key === "platform:manual_local",
                         ) && (
-                          <Badge variant="outline" className="tabular-nums">
-                            {entry.externalSubmissionCount}{" "}
-                            {entry.externalSubmissionCount === 1
-                              ? "external copy"
-                              : "external copies"}
-                          </Badge>
+                          <>
+                            <span
+                              aria-hidden="true"
+                              className="text-muted-foreground/50"
+                            >
+                              ·
+                            </span>
+                            <span>
+                              {entry.externalSubmissionCount}{" "}
+                              {entry.externalSubmissionCount === 1
+                                ? "external copy"
+                                : "external copies"}
+                            </span>
+                          </>
                         )}
-                    </div>
-                    {entry.attachments.length > 0 && (
-                      <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
-                        {entry.attachments.map((att) => (
+                      {entry.submittedAt && (
+                        <>
                           <span
-                            key={att.id}
-                            className="inline-flex items-center gap-1 rounded-md bg-[var(--surface-sunken)] px-1.5 py-0.5 text-xs text-foreground/85"
+                            aria-hidden="true"
+                            className="text-muted-foreground/50"
                           >
-                            <Paperclip className="size-3 text-muted-foreground" />
-                            {att.displayName}
+                            ·
                           </span>
-                        ))}
-                      </div>
-                    )}
+                          <span>{formatDate(entry.submittedAt)}</span>
+                        </>
+                      )}
+                      {entry.attachments.length > 0 && (
+                        <>
+                          <span
+                            aria-hidden="true"
+                            className="text-muted-foreground/50"
+                          >
+                            ·
+                          </span>
+                          <span className="inline-flex flex-wrap items-center gap-1">
+                            <Paperclip className="size-3 text-muted-foreground shrink-0" />
+                            {entry.attachments.map((att, idx) => (
+                              <span key={att.id}>
+                                {idx > 0 ? ", " : ""}
+                                {att.displayName}
+                              </span>
+                            ))}
+                          </span>
+                        </>
+                      )}
+                    </div>
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2 shrink-0">
@@ -810,42 +928,40 @@ export function GlobalMyWorkView() {
                       </span>
                     )}
                     {(() => {
-                      const scoreLabel = formatScoreOrGrade(
-                        entry.score,
-                        entry.pointsPossible,
-                        entry.grade,
-                      );
                       const isMissingZero =
                         entry.missing &&
                         (entry.score == null || entry.score <= 0);
+                      const gradeNode = renderCalmGlobalGrade(
+                        entry.score,
+                        entry.pointsPossible,
+                        entry.grade,
+                        isMissingZero,
+                      );
                       return (
                         <>
-                          {entry.missing && (
-                            <Badge variant="destructive">Missing</Badge>
+                          {entry.late && (
+                            <span className="text-xs font-medium text-[var(--status-warning)]">
+                              Late
+                            </span>
                           )}
-                          {entry.late && <Badge variant="warning">Late</Badge>}
-                          {scoreLabel ? (
-                            <Badge
-                              variant={
-                                isMissingZero ? "destructive" : "success"
-                              }
-                              className="tabular-nums"
-                            >
-                              <Award className="size-3" />
-                              {scoreLabel}
-                            </Badge>
+                          {entry.missing && (
+                            <span className="rounded-sm bg-[var(--status-error-bg)] px-1.5 py-0.5 text-xs font-medium text-[var(--status-error)]">
+                              Missing
+                            </span>
+                          )}
+                          {gradeNode ? (
+                            gradeNode
                           ) : !entry.missing ? (
-                            <Badge
-                              variant={
+                            <span
+                              className={cn(
+                                "text-xs",
                                 entry.workflowState === "pending_review"
-                                  ? "warning"
-                                  : entry.workflowState === "unsubmitted"
-                                    ? "secondary"
-                                    : "info"
-                              }
+                                  ? "font-medium text-[var(--status-warning)]"
+                                  : "text-muted-foreground",
+                              )}
                             >
                               {formatWorkflowState(entry.workflowState)}
-                            </Badge>
+                            </span>
                           ) : null}
                         </>
                       );
@@ -856,7 +972,7 @@ export function GlobalMyWorkView() {
                 {isExpanded && (
                   <div
                     data-testid={`standalone-detail-panel-${rowKey}`}
-                    className="border-t border-border/70 bg-[var(--surface-sunken)]/70 px-4 py-3 space-y-2.5"
+                    className="border-t border-border/70 bg-[var(--surface-sunken)] px-4 py-3 space-y-2.5"
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <p className="text-xs text-muted-foreground leading-relaxed">
@@ -907,7 +1023,7 @@ export function GlobalMyWorkView() {
                     {isLinkingThisRow && (
                       <div
                         data-testid={`link-assignment-bar-${rowKey}`}
-                        className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-card px-3 py-2"
+                        className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-border/70"
                       >
                         <span className="text-xs text-muted-foreground">
                           Select a Canvas assignment in{" "}
@@ -945,11 +1061,11 @@ export function GlobalMyWorkView() {
                     )}
 
                     {entry.attachments.length > 0 && (
-                      <div className="flex flex-wrap items-center gap-2">
+                      <div className="flex flex-wrap items-center gap-3 pt-1">
                         {entry.attachments.map((att) => (
                           <div
                             key={att.id}
-                            className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-card px-2.5 py-1 text-xs"
+                            className="inline-flex items-center gap-1.5 text-xs"
                           >
                             <Paperclip className="size-3 text-muted-foreground shrink-0" />
                             <button
@@ -979,7 +1095,7 @@ export function GlobalMyWorkView() {
                                     );
                                 }
                               }}
-                              className="font-medium text-foreground hover:text-primary cursor-pointer transition-colors"
+                              className="font-medium text-foreground hover:text-primary underline-offset-4 hover:underline cursor-pointer transition-colors duration-150"
                             >
                               {att.displayName}
                             </button>
@@ -1003,7 +1119,7 @@ export function GlobalMyWorkView() {
                                       ),
                                     );
                                 }}
-                                className="text-muted-foreground hover:text-foreground cursor-pointer transition-colors"
+                                className="text-muted-foreground hover:text-foreground cursor-pointer transition-colors duration-150"
                               >
                                 <FolderOpen className="size-3" />
                               </button>

@@ -2,9 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
   ArrowLeft,
-  Award,
   Briefcase,
-  Calendar,
   FileCheck2,
   MessageSquare,
   Paperclip,
@@ -19,10 +17,7 @@ import type {
 } from "../../lib/types";
 import { formatDate } from "../../lib/aurora";
 import { inferLibraryItemCategory } from "../../lib/format";
-import {
-  formatScoreOrGrade,
-  getAssignmentSourceBadges,
-} from "../../lib/external-platforms";
+import { getAssignmentSourceBadges } from "../../lib/external-platforms";
 import {
   isExternalAccountActive,
   useExternalAccounts,
@@ -30,15 +25,7 @@ import {
 } from "../../lib/use-external-sync";
 import { cn } from "@/lib/utils";
 import { useUiStore } from "../../stores/ui-store";
-import {
-  Badge,
-  Button,
-  Card,
-  EmptyState,
-  Input,
-  NativeSelect,
-  Skeleton,
-} from "../ui";
+import { Button, Card, EmptyState, Input, NativeSelect, Skeleton } from "../ui";
 import { AssignmentSubmissionSplit } from "../my-work/AssignmentSubmissionSplit";
 import { ExternalSubmissionCard } from "../my-work/ExternalSubmissionCard";
 
@@ -50,6 +37,79 @@ type CourseMyWorkStatusFilter =
   "" | "graded" | "submitted" | "pending_review" | "missing" | "unsubmitted";
 
 type CourseMyWorkSortBy = "due" | "score" | "name";
+
+function renderCalmGrade(
+  score: number | null | undefined,
+  pointsPossible: number | null | undefined,
+  grade: string | null | undefined,
+  isMissingZero: boolean,
+) {
+  const trimmedGrade = grade?.trim() || null;
+  if (score != null && pointsPossible != null) {
+    const showLetter = trimmedGrade && trimmedGrade !== String(score);
+    return (
+      <span className="inline-flex items-baseline gap-1.5 tabular-nums">
+        <span
+          className={cn(
+            "text-[13.5px] font-semibold",
+            isMissingZero ? "text-[var(--status-error)]" : "text-foreground",
+          )}
+        >
+          {`${score}/${pointsPossible}`}
+        </span>
+        {showLetter && (
+          <>
+            <span
+              aria-hidden="true"
+              className="text-xs text-muted-foreground/50"
+            >
+              ·
+            </span>
+            <span className="text-[13.5px] font-medium text-secondary-foreground">
+              {trimmedGrade}
+            </span>
+          </>
+        )}
+      </span>
+    );
+  }
+  if (score != null) {
+    const showLetter = trimmedGrade && trimmedGrade !== String(score);
+    return (
+      <span className="inline-flex items-baseline gap-1.5 tabular-nums">
+        <span
+          className={cn(
+            "text-[13.5px] font-semibold",
+            isMissingZero ? "text-[var(--status-error)]" : "text-foreground",
+          )}
+        >
+          {`${score} pts`}
+        </span>
+        {showLetter && (
+          <>
+            <span
+              aria-hidden="true"
+              className="text-xs text-muted-foreground/50"
+            >
+              ·
+            </span>
+            <span className="text-[13.5px] font-medium text-secondary-foreground">
+              {trimmedGrade}
+            </span>
+          </>
+        )}
+      </span>
+    );
+  }
+  if (trimmedGrade) {
+    return (
+      <span className="text-[13.5px] font-semibold tabular-nums text-foreground">
+        {trimmedGrade}
+      </span>
+    );
+  }
+  return null;
+}
 
 function computeNormalizedScore(
   a: Pick<AssignmentWithSubmissionSummary, "score" | "pointsPossible">,
@@ -421,11 +481,19 @@ export function MyWorkTab({ courseId }: MyWorkTabProps) {
                 externalSubmissionCount: a.externalSubmissionCount,
                 hasManualLocalSubmission: a.hasManualLocalSubmission,
               });
-              const scoreLabel = formatScoreOrGrade(
+              const gradeNode = renderCalmGrade(
                 a.score,
                 a.pointsPossible,
                 a.grade,
+                isMissingZero,
               );
+              const showCopiesCount =
+                (a.externalSubmissionCount ?? 0) > 0 &&
+                !sourceBadges.some(
+                  (b) =>
+                    b.key === "attached_locally" ||
+                    b.key === "platform:manual_local",
+                );
 
               return (
                 <div
@@ -442,75 +510,108 @@ export function MyWorkTab({ courseId }: MyWorkTabProps) {
                     }
                   }}
                   className={cn(
-                    "flex flex-wrap items-center justify-between gap-4 px-4 py-3 border-l-2 cursor-pointer outline-none transition-[background-color,border-color] duration-[var(--duration-fast)] ease-[var(--ease-out-quart)] focus-visible:bg-[var(--surface-hover)]",
+                    "flex flex-wrap items-center justify-between gap-4 px-4 py-3 border-l-2 cursor-pointer outline-none transition-[background-color,border-color] duration-150 ease-[var(--ease-out-quart)] focus-visible:bg-[var(--surface-hover)]",
                     isActive
                       ? "bg-accent/60 border-l-primary"
                       : "border-l-transparent hover:bg-[var(--surface-hover)]",
                   )}
                 >
                   <div className="min-w-0 flex-1 space-y-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <p className="text-[13.5px] font-semibold text-foreground truncate">
-                        {a.name}
-                      </p>
-                      {a.missing ? (
-                        <Badge variant="destructive">Missing</Badge>
-                      ) : isGraded ? (
-                        <Badge variant="success">Graded</Badge>
-                      ) : isSubmitted ? (
-                        <Badge variant="info">Submitted</Badge>
-                      ) : isPendingReview ? (
-                        <Badge variant="warning">Pending review</Badge>
-                      ) : (
-                        <Badge variant="secondary">Unsubmitted</Badge>
-                      )}
-                      {a.late && <Badge variant="warning">Late</Badge>}
-                      {sourceBadges.map((sb) => (
-                        <Badge key={sb.key} variant={sb.variant}>
-                          {sb.label}
-                        </Badge>
+                    <p className="text-[13.5px] font-semibold text-foreground truncate">
+                      {a.name}
+                    </p>
+
+                    <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-muted-foreground tabular-nums">
+                      {sourceBadges.map((sb, idx) => (
+                        <span
+                          key={sb.key}
+                          className="inline-flex items-center gap-1.5"
+                        >
+                          {idx > 0 && (
+                            <span
+                              aria-hidden="true"
+                              className="text-muted-foreground/50"
+                            >
+                              ·
+                            </span>
+                          )}
+                          <span className="text-secondary-foreground">
+                            {sb.label}
+                          </span>
+                        </span>
                       ))}
-                      {(a.externalSubmissionCount ?? 0) > 0 &&
-                        !sourceBadges.some(
-                          (b) =>
-                            b.key === "attached_locally" ||
-                            b.key === "platform:manual_local",
-                        ) && (
-                          <Badge variant="outline" className="tabular-nums">
+                      {a.dueAt && (
+                        <>
+                          {sourceBadges.length > 0 && (
+                            <span
+                              aria-hidden="true"
+                              className="text-muted-foreground/50"
+                            >
+                              ·
+                            </span>
+                          )}
+                          <span>Due {formatDate(a.dueAt)}</span>
+                        </>
+                      )}
+                      {a.pointsPossible != null && a.score == null && (
+                        <>
+                          {(sourceBadges.length > 0 || Boolean(a.dueAt)) && (
+                            <span
+                              aria-hidden="true"
+                              className="text-muted-foreground/50"
+                            >
+                              ·
+                            </span>
+                          )}
+                          <span>{a.pointsPossible} pts</span>
+                        </>
+                      )}
+                      {showCopiesCount && (
+                        <>
+                          {(sourceBadges.length > 0 ||
+                            Boolean(a.dueAt) ||
+                            (a.pointsPossible != null && a.score == null)) && (
+                            <span
+                              aria-hidden="true"
+                              className="text-muted-foreground/50"
+                            >
+                              ·
+                            </span>
+                          )}
+                          <span>
                             {a.externalSubmissionCount}{" "}
                             {a.externalSubmissionCount === 1
                               ? "copy"
                               : "copies"}{" "}
                             saved
-                          </Badge>
-                        )}
-                    </div>
-
-                    <div className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground tabular-nums">
-                      {a.dueAt && (
-                        <span className="inline-flex items-center gap-1">
-                          <Calendar className="size-3" />
-                          Due {formatDate(a.dueAt)}
-                        </span>
-                      )}
-                      {a.pointsPossible != null && (
-                        <span>{a.pointsPossible} pts possible</span>
-                      )}
-                    </div>
-
-                    {a.attachmentNames.length > 0 && (
-                      <div className="flex flex-wrap items-center gap-1.5 pt-1">
-                        {a.attachmentNames.map((name) => (
-                          <span
-                            key={name}
-                            className="inline-flex items-center gap-1 rounded-md bg-[var(--surface-sunken)] px-1.5 py-0.5 text-xs text-foreground/85"
-                          >
-                            <Paperclip className="size-3 text-muted-foreground" />
-                            {name}
                           </span>
-                        ))}
-                      </div>
-                    )}
+                        </>
+                      )}
+                      {a.attachmentNames.length > 0 && (
+                        <>
+                          {(sourceBadges.length > 0 ||
+                            Boolean(a.dueAt) ||
+                            (a.pointsPossible != null && a.score == null) ||
+                            showCopiesCount) && (
+                            <span
+                              aria-hidden="true"
+                              className="text-muted-foreground/50"
+                            >
+                              ·
+                            </span>
+                          )}
+                          <span className="inline-flex flex-wrap items-center gap-1">
+                            <Paperclip className="size-3 text-muted-foreground shrink-0" />
+                            {a.attachmentNames.map((name, idx) => (
+                              <span key={name}>
+                                {idx > 0 ? ", " : ""}
+                                {name}
+                              </span>
+                            ))}
+                          </span>
+                        </>
+                      )}
+                    </div>
                   </div>
 
                   <div className="flex items-center gap-2.5 shrink-0">
@@ -520,15 +621,36 @@ export function MyWorkTab({ courseId }: MyWorkTabProps) {
                         {a.commentsCount}
                       </span>
                     )}
-                    {scoreLabel && (
-                      <Badge
-                        variant={isMissingZero ? "destructive" : "success"}
-                        className="tabular-nums"
-                      >
-                        <Award className="size-3" />
-                        {scoreLabel}
-                      </Badge>
+                    {a.late && (
+                      <span className="text-xs font-medium text-[var(--status-warning)]">
+                        Late
+                      </span>
                     )}
+                    {a.missing && (
+                      <span className="rounded-sm bg-[var(--status-error-bg)] px-1.5 py-0.5 text-xs font-medium text-[var(--status-error)]">
+                        Missing
+                      </span>
+                    )}
+                    {gradeNode ? (
+                      gradeNode
+                    ) : !a.missing ? (
+                      <span
+                        className={cn(
+                          "text-xs",
+                          isPendingReview
+                            ? "font-medium text-[var(--status-warning)]"
+                            : "text-muted-foreground",
+                        )}
+                      >
+                        {isGraded
+                          ? "Graded"
+                          : isSubmitted
+                            ? "Submitted"
+                            : isPendingReview
+                              ? "Pending review"
+                              : "Unsubmitted"}
+                      </span>
+                    ) : null}
                   </div>
                 </div>
               );
@@ -542,15 +664,13 @@ export function MyWorkTab({ courseId }: MyWorkTabProps) {
           data-testid="course-unassigned-external-submissions"
           className="space-y-2.5 pt-2"
         >
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <h3 className="text-[14px] font-semibold tracking-[-0.015em] text-foreground">
-                External Submissions
-              </h3>
-              <Badge variant="secondary" className="tabular-nums">
-                {unassignedExternalSubmissions.length}
-              </Badge>
-            </div>
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <h3 className="text-[15px] font-semibold tracking-[-0.015em] text-foreground">
+              External Submissions{" "}
+              <span className="font-normal tabular-nums text-muted-foreground">
+                ({unassignedExternalSubmissions.length})
+              </span>
+            </h3>
             <span className="text-xs text-muted-foreground">
               Linked to this course · Link to an assignment anytime
             </span>

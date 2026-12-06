@@ -97,7 +97,7 @@ export function UpdateController({
         description: "Your local vault and archived courses are ready.",
         duration: 8000,
         action: {
-          label: "What's New",
+          label: "What's new",
           onClick: () => void openExternalUrl(appInfo.changelogUrl),
         },
       });
@@ -171,11 +171,11 @@ export function UpdateController({
           : "ready to download";
         toast(`Locker v${versionLabel} is available`, {
           description: release.isPrerelease
-            ? `A new pre-release is ${readyAction}.`
-            : `New features and fixes are ${readyAction}.`,
+            ? `A pre-release update is ${readyAction}.`
+            : `A new release is ${readyAction}.`,
           duration: 12000,
           action: {
-            label: "View Update",
+            label: "View update",
             onClick: () => {
               openModal();
             },

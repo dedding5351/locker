@@ -6,11 +6,9 @@ import {
   compactInstitutionDomain,
   formatCourseDisplay,
 } from "../../lib/course-display";
-import { formatSyncStatus } from "../../lib/format";
 import { formatTermTooltip, type TermGroup } from "../../lib/term";
 import type { ArchiveViewMode, CourseTab } from "../../stores/ui-store";
 import { cn } from "@/lib/utils";
-import { Badge, type BadgeVariant } from "../ui";
 import { CourseCard } from "./CourseCard";
 
 export interface ArchiveCourseLedgerProps {
@@ -21,21 +19,6 @@ export interface ArchiveCourseLedgerProps {
   /** Passed only when >1 Canvas account exists; maps institutionId to display name. */
   institutionNames?: ReadonlyMap<string, string>;
   onOpenCourse: (courseId: number, tab?: CourseTab) => void;
-}
-
-function statusBadgeVariant(status: CourseSummary["syncStatus"]): BadgeVariant {
-  switch (status) {
-    case "synced":
-      return "success";
-    case "syncing":
-      return "info";
-    case "partial":
-      return "warning";
-    case "error":
-      return "destructive";
-    default:
-      return "secondary";
-  }
 }
 
 function pluralWord(
@@ -55,10 +38,10 @@ function pluralCount(
 }
 
 const LEDGER_LINK_CLASS =
-  "whitespace-nowrap text-xs text-muted-foreground hover:text-foreground focus-visible:text-foreground underline-offset-4 hover:underline cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-ring/40 rounded-xs transition-colors duration-[var(--duration-fast)] ease-[var(--ease-out-quart)]";
+  "whitespace-nowrap text-xs text-muted-foreground hover:text-foreground focus-visible:text-foreground underline-offset-4 hover:underline cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-ring/40 rounded-xs transition-colors duration-150 ease-[var(--ease-out-quart)]";
 
 const TOGGLE_BUTTON_BASE =
-  "inline-flex h-7 items-center gap-1.5 rounded-md px-2.5 text-[13.5px] cursor-pointer outline-none transition-[background-color,color,box-shadow] duration-[var(--duration-fast)] ease-[var(--ease-out-quart)] focus-visible:ring-2 focus-visible:ring-ring/40 select-none";
+  "inline-flex h-7 items-center gap-1.5 rounded-md px-2.5 text-[13.5px] cursor-pointer outline-none transition-[background-color,color] duration-150 ease-[var(--ease-out-quart)] focus-visible:ring-2 focus-visible:ring-ring/40 select-none";
 
 export function ArchiveCourseLedger({
   groups,
@@ -161,7 +144,7 @@ export function ArchiveCourseLedger({
                   {pluralWord(group.courses.length, "course")}
                 </span>
               </div>
-              <div className="grid grid-cols-1 @2xl:grid-cols-2 @4xl:grid-cols-3 gap-4">
+              <div className="grid grid-cols-1 @2xl:grid-cols-2 @4xl:grid-cols-3 gap-3.5">
                 {group.courses.map((course) => (
                   <CourseCard
                     key={course.id}
@@ -191,14 +174,13 @@ export function ArchiveCourseLedger({
                 </span>
               </div>
 
-              <div className="rounded-xl border border-border bg-card divide-y divide-border overflow-hidden shadow-[0_1px_2px_rgba(17,22,35,0.04)] dark:shadow-none">
+              <div className="rounded-xl border border-border bg-card divide-y divide-border overflow-hidden">
                 {group.courses.map((course) => {
                   const display = formatCourseDisplay(course);
                   const accent = getCourseAccent(course.accentHue);
                   const institutionName = resolveInstitutionName(course);
                   const totalReadings =
                     course.filesCount + course.linkedResourcesCount;
-                  const isSynced = course.syncStatus === "synced";
 
                   return (
                     <div
@@ -215,7 +197,7 @@ export function ArchiveCourseLedger({
                           onOpenCourse(course.id, "overview");
                         }
                       }}
-                      className="flex flex-col @2xl:flex-row @2xl:items-center justify-between gap-2 @2xl:gap-4 px-4 py-3 cursor-pointer outline-none transition-colors duration-[var(--duration-fast)] ease-[var(--ease-out-quart)] hover:bg-[var(--surface-hover)] focus-visible:bg-[var(--surface-hover)] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/40"
+                      className="flex flex-col @2xl:flex-row @2xl:items-center justify-between gap-2 @2xl:gap-4 px-4 py-2.5 cursor-pointer outline-none transition-[background-color,border-color] duration-150 ease-[var(--ease-out-quart)] hover:bg-[var(--surface-hover)] focus-visible:bg-[var(--surface-hover)] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/40"
                     >
                       <div className="min-w-0 flex-1 flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
                         <span
@@ -255,14 +237,44 @@ export function ArchiveCourseLedger({
                       </div>
 
                       <div className="shrink-0 flex flex-wrap items-center gap-x-1.5 gap-y-1 pl-4 @2xl:pl-0 text-xs tabular-nums text-muted-foreground">
-                        {!isSynced && (
-                          <Badge
-                            variant={statusBadgeVariant(course.syncStatus)}
-                          >
-                            {course.syncStatus === "error"
-                              ? "Error"
-                              : formatSyncStatus(course.syncStatus)}
-                          </Badge>
+                        {course.syncStatus === "error" && (
+                          <>
+                            <span className="font-medium text-[var(--status-error)]">
+                              Error
+                            </span>
+                            <span
+                              aria-hidden="true"
+                              className="text-muted-foreground/55"
+                            >
+                              ·
+                            </span>
+                          </>
+                        )}
+                        {course.syncStatus === "syncing" && (
+                          <>
+                            <span className="font-medium text-[var(--status-info)]">
+                              Syncing…
+                            </span>
+                            <span
+                              aria-hidden="true"
+                              className="text-muted-foreground/55"
+                            >
+                              ·
+                            </span>
+                          </>
+                        )}
+                        {course.syncStatus === "partial" && (
+                          <>
+                            <span className="text-[var(--status-warning)]">
+                              Partial sync
+                            </span>
+                            <span
+                              aria-hidden="true"
+                              className="text-muted-foreground/55"
+                            >
+                              ·
+                            </span>
+                          </>
                         )}
                         <button
                           type="button"

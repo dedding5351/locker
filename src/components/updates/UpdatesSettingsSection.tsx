@@ -4,11 +4,10 @@ import {
   AlertCircle,
   Check,
   CheckCircle2,
+  Copy,
   Download,
   ExternalLink,
   RefreshCw,
-  RotateCcw,
-  Sparkles,
 } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
@@ -21,7 +20,7 @@ import {
   normalizeVersionString,
   useUpdateStore,
 } from "../../stores/update-store";
-import { Badge, Button, Card, Switch } from "../ui";
+import { Button, Card, Switch } from "../ui";
 import { UnsignedUpdateGuidance } from "./UnsignedUpdateGuidance";
 
 type SaveStatus = "idle" | "saving" | "saved" | "error";
@@ -55,7 +54,9 @@ export function UpdatesSettingsSection() {
   const [autoCheckUpdates, setAutoCheckUpdates] = useState(true);
   const [saveStatus, setSaveStatus] = useState<SaveStatus>("idle");
   const [clearingSkip, setClearingSkip] = useState(false);
+  const [copiedSha, setCopiedSha] = useState(false);
   const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     void loadAppInfo();
@@ -67,9 +68,14 @@ export function UpdatesSettingsSection() {
     }
   }, [settings?.autoCheckUpdates]);
 
+  useEffect(() => {
+    setCopiedSha(false);
+  }, [release?.version]);
+
   useEffect(
     () => () => {
       if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
     },
     [],
   );
@@ -130,36 +136,52 @@ export function UpdatesSettingsSection() {
     }
   }
 
+  async function handleCopySha256(hash: string) {
+    try {
+      await navigator.clipboard?.writeText(hash);
+      setCopiedSha(true);
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+      copyTimerRef.current = setTimeout(() => setCopiedSha(false), 2000);
+    } catch {
+      toast.error("Couldn't copy SHA-256 checksum to clipboard.");
+    }
+  }
+
   const nextVersionLabel = release
     ? (normalizeVersionString(release.version) ?? release.version)
     : null;
   const canAutoInstall = canAutoInstallRelease(release);
+  const hasUpdateAvailable =
+    status === "update_available" &&
+    release != null &&
+    nextVersionLabel != null;
 
   return (
-    <div className="space-y-6">
-      {/* 1. Software Updates Card */}
+    <div className="space-y-5">
+      {/* 1. Release Header & Update Preferences */}
       <Card data-testid="settings-updates-card" className="p-5 space-y-4">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0 flex-1 space-y-1">
-            <div className="flex flex-wrap items-center gap-2">
-              <h2 className="text-[15px] font-semibold tracking-[-0.015em] text-foreground">
-                Software Updates
+            <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
+              <h2 className="text-ui-heading font-semibold text-foreground">
+                Locker
               </h2>
-              <Badge
-                variant="secondary"
+              <span
                 data-testid="settings-app-version-badge"
-                className="font-mono tabular-nums"
+                className="text-ui-body text-secondary-foreground tabular-nums"
               >
-                Locker v{currentVersion} · {platformLabel}
-              </Badge>
+                v{currentVersion} · {platformLabel}
+              </span>
             </div>
             <p
               data-testid="settings-last-checked"
-              className="text-xs text-muted-foreground tabular-nums"
+              className="text-ui-compact text-muted-foreground tabular-nums"
             >
               {effectiveLastCheckedAt
                 ? `Last checked ${formatRelativeTime(effectiveLastCheckedAt)}`
                 : "Not checked yet"}
+              {" · "}
+              {autoCheckUpdates ? "Daily check enabled" : "Manual checks only"}
             </p>
           </div>
 
@@ -168,13 +190,13 @@ export function UpdatesSettingsSection() {
               role="status"
               aria-live="polite"
               className={cn(
-                "inline-flex items-center gap-1.5 text-xs text-muted-foreground h-6 transition-opacity duration-[var(--duration-normal)] ease-[var(--ease-out-quart)]",
+                "inline-flex items-center gap-1.5 text-ui-compact text-muted-foreground h-6 transition-opacity duration-[var(--duration-normal)] ease-[var(--ease-out-quart)]",
                 saveStatus === "idle" ? "opacity-0" : "opacity-100",
               )}
             >
               {saveStatus === "saving" && (
                 <>
-                  <RefreshCw className="size-3 animate-spin" />
+                  <RefreshCw className="size-3 animate-spin motion-reduce:animate-none" />
                   Saving
                 </>
               )}
@@ -188,12 +210,15 @@ export function UpdatesSettingsSection() {
             </span>
             <Button
               size="sm"
-              variant="outline"
+              variant={hasUpdateAvailable ? "ghost" : "default"}
               disabled={isChecking}
               onClick={() => void handleManualCheck()}
             >
               <RefreshCw
-                className={cn("size-3.5", isChecking && "animate-spin")}
+                className={cn(
+                  "size-3.5",
+                  isChecking && "animate-spin motion-reduce:animate-none",
+                )}
                 aria-hidden="true"
               />
               {isChecking ? "Checking…" : "Check for updates"}
@@ -201,94 +226,132 @@ export function UpdatesSettingsSection() {
           </div>
         </div>
 
-        {/* Status Card: Update Available */}
-        {status === "update_available" && release && nextVersionLabel && (
+        {/* Status Row: Update Available */}
+        {hasUpdateAvailable && release && nextVersionLabel && (
           <div
             data-testid="settings-update-available-banner"
-            className="rounded-lg border border-[var(--status-info-border)] bg-[var(--status-info-bg)]/65 p-3.5 flex flex-wrap items-center justify-between gap-3"
+            className="border-t border-border pt-4 flex flex-wrap items-start justify-between gap-3"
           >
             <div className="min-w-0 flex-1 space-y-1">
-              <div className="flex flex-wrap items-center gap-2">
-                <Sparkles
-                  className="size-4 shrink-0 text-[var(--status-info)]"
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                <span
                   aria-hidden="true"
+                  className="size-2 rounded-full bg-primary shrink-0"
                 />
-                <p className="text-[13.5px] font-semibold text-foreground">
+                <p className="text-ui-body font-semibold text-foreground tabular-nums">
                   Locker v{nextVersionLabel} is available
                 </p>
                 {release.isPrerelease && (
-                  <Badge
-                    variant="warning"
+                  <span
                     data-testid="settings-update-prerelease-badge"
-                    className="text-[11px]"
+                    className="text-ui-compact font-medium text-[var(--status-warning)]"
                   >
                     Pre-release
-                  </Badge>
+                  </span>
                 )}
                 {isCurrentReleaseSkipped && (
-                  <Badge variant="outline" className="text-[11px]">
-                    Skipped
-                  </Badge>
+                  <span className="text-ui-compact font-medium text-muted-foreground">
+                    · Skipped
+                  </span>
                 )}
               </div>
-              <p className="text-xs text-secondary-foreground leading-relaxed">
+              <p className="text-ui-compact text-secondary-foreground leading-relaxed max-w-[65ch]">
                 {isCurrentReleaseSkipped
-                  ? "You chose to skip reminders for this release. You can still inspect the release notes or clear the skip."
+                  ? "Reminders are muted for this release. You can still view release notes or clear the skip."
                   : snoozed && settings?.updateSnoozedUntil
-                    ? `Update reminders are snoozed until ${formatDate(settings.updateSnoozedUntil)}.`
+                    ? `Update reminders are paused until ${formatDate(settings.updateSnoozedUntil)}.`
                     : canAutoInstall
                       ? release.publishedAt
-                        ? `Released ${formatDate(release.publishedAt)}. Review what's new and install directly inside Locker.`
-                        : "Review what's new and install directly inside Locker."
+                        ? `Released ${formatDate(release.publishedAt)}. Ready to verify and install inside Locker.`
+                        : "Ready to verify and install inside Locker."
                       : release.publishedAt
-                        ? `Released ${formatDate(release.publishedAt)}. Review what's new and download the installer for ${platformLabel}.`
-                        : `Review what's new and download the installer for ${platformLabel}.`}
+                        ? `Released ${formatDate(release.publishedAt)}. Installer available for ${platformLabel}.`
+                        : `Installer available for ${platformLabel}.`}
               </p>
-            </div>
-            <div className="flex flex-wrap items-center gap-2 shrink-0">
-              {isCurrentReleaseSkipped && (
-                <Button
-                  size="sm"
-                  variant="outline"
-                  disabled={clearingSkip}
-                  onClick={() => void handleClearSkip()}
+
+              <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1 pt-0.5 text-ui-compact">
+                <button
+                  type="button"
+                  onClick={() => void openExternalUrl(release.releaseUrl)}
+                  className="inline-flex items-center gap-1 font-medium text-muted-foreground hover:text-foreground transition-colors duration-[var(--duration-fast)] cursor-pointer"
                 >
-                  <RotateCcw className="size-3.5" aria-hidden="true" />
-                  Clear skip
-                </Button>
-              )}
-              <Button size="sm" variant="default" onClick={openModal}>
-                <Download className="size-3.5" aria-hidden="true" />
-                {canAutoInstall
-                  ? "View Update & Install"
-                  : "View Update & Download"}
-              </Button>
+                  Release notes
+                  <ExternalLink className="size-3" aria-hidden="true" />
+                </button>
+                {release.recommendedAsset?.sha256 && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      void handleCopySha256(release.recommendedAsset!.sha256!)
+                    }
+                    aria-label="Copy SHA-256 checksum"
+                    className="inline-flex items-center gap-1 font-medium text-muted-foreground hover:text-foreground transition-colors duration-[var(--duration-fast)] cursor-pointer"
+                  >
+                    {copiedSha ? (
+                      <>
+                        <Check
+                          className="size-3 text-[var(--status-success)]"
+                          aria-hidden="true"
+                        />
+                        Copied SHA-256
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="size-3" aria-hidden="true" />
+                        Copy SHA-256
+                      </>
+                    )}
+                  </button>
+                )}
+                {isCurrentReleaseSkipped && (
+                  <button
+                    type="button"
+                    disabled={clearingSkip}
+                    onClick={() => void handleClearSkip()}
+                    className="inline-flex items-center gap-1 font-medium text-primary hover:underline disabled:opacity-50 cursor-pointer"
+                  >
+                    Clear skip
+                  </button>
+                )}
+              </div>
             </div>
+
+            <Button
+              size="sm"
+              variant="default"
+              className="shrink-0"
+              onClick={openModal}
+            >
+              <Download className="size-3.5" aria-hidden="true" />
+              {canAutoInstall
+                ? "View update & install"
+                : "View update & download"}
+            </Button>
           </div>
         )}
 
-        {/* Status Card: Up to Date */}
+        {/* Status Row: Up to Date */}
         {status === "up_to_date" && (
           <div
             data-testid="settings-update-up-to-date"
-            className="rounded-lg border border-[var(--status-success-border)] bg-[var(--status-success-bg)]/55 px-3.5 py-2.5 flex items-center gap-2.5"
+            className="border-t border-border pt-3.5 flex items-center gap-2 text-ui-body text-secondary-foreground"
           >
             <CheckCircle2
               className="size-4 shrink-0 text-[var(--status-success)]"
               aria-hidden="true"
             />
-            <p className="text-[13.5px] text-foreground">
-              You&apos;re up to date — Locker v{currentVersion} is the latest
-              release.
+            <p className="tabular-nums">
+              Locker v{currentVersion} is the latest release.
             </p>
           </div>
         )}
 
-        {/* Status Card: Manual Check Error */}
+        {/* Status Row: Manual Check Error */}
         {status === "error" && lastCheckWasManual && (
           <div
             data-testid="settings-update-error"
-            className="rounded-lg border border-[var(--status-error-border)] bg-[var(--status-error-bg)]/60 p-3.5 flex flex-wrap items-start justify-between gap-3"
+            role="alert"
+            className="border-t border-border pt-3.5 flex flex-wrap items-start justify-between gap-3"
           >
             <div className="flex items-start gap-2.5 min-w-0 flex-1">
               <AlertCircle
@@ -296,51 +359,50 @@ export function UpdatesSettingsSection() {
                 aria-hidden="true"
               />
               <div className="min-w-0 space-y-0.5">
-                <p className="text-[13.5px] font-medium text-foreground">
+                <p className="text-ui-body font-medium text-foreground">
                   Couldn&apos;t check for updates
                 </p>
-                <p className="text-xs text-secondary-foreground leading-relaxed">
+                <p className="text-ui-compact text-secondary-foreground leading-relaxed max-w-[65ch]">
                   {error ||
                     "Unable to reach GitHub Releases right now. Check your connection and try again."}
                 </p>
               </div>
             </div>
-            <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <div className="flex flex-wrap items-center gap-3 shrink-0">
               <Button
                 size="xs"
                 variant="outline"
                 disabled={isChecking}
                 onClick={() => void handleManualCheck()}
               >
-                <RefreshCw className="size-3" aria-hidden="true" />
                 Retry
               </Button>
-              <Button
-                size="xs"
-                variant="ghost"
+              <button
+                type="button"
                 onClick={() => void openExternalUrl(releasesUrl)}
+                className="inline-flex items-center gap-1 text-ui-compact font-medium text-muted-foreground hover:text-foreground transition-colors duration-[var(--duration-fast)] cursor-pointer"
               >
-                <ExternalLink className="size-3" aria-hidden="true" />
                 Open GitHub Releases
-              </Button>
+                <ExternalLink className="size-3" aria-hidden="true" />
+              </button>
             </div>
           </div>
         )}
 
         {/* Automatic update check preference */}
-        <div className="border-t border-border pt-3.5">
+        <div className="border-t border-border pt-4">
           <div className="flex items-start justify-between gap-4">
             <label
               htmlFor="settings-auto-check-updates"
               className="cursor-pointer space-y-0.5"
             >
-              <span className="block text-[13.5px] font-medium text-foreground">
+              <span className="block text-ui-body font-medium text-foreground">
                 Check for updates automatically
               </span>
-              <span className="block text-xs text-muted-foreground leading-relaxed">
+              <span className="block text-ui-compact text-muted-foreground leading-relaxed max-w-[65ch]">
                 Checks GitHub Releases (including pre-releases) at most once
-                every 24 hours. Sends no telemetry, device IDs, or vault data.
-                Updates never download or install automatically.
+                every 24 hours with zero telemetry, device IDs, or vault data.
+                Updates never download or install without your confirmation.
               </span>
             </label>
             <Switch
@@ -352,72 +414,51 @@ export function UpdatesSettingsSection() {
         </div>
       </Card>
 
-      {/* 2. About & Updating Guide Card */}
+      {/* 2. About & OS Delivery Sheet */}
       <Card data-testid="settings-about-card" className="p-5 space-y-4">
-        <div>
-          <h2 className="text-[15px] font-semibold tracking-[-0.015em] text-foreground">
-            About &amp; Updating Guide
-          </h2>
-          <p className="text-[13.5px] text-muted-foreground mt-0.5">
-            Local-first academic archive for Canvas, Gradescope, and course
-            readings.
-          </p>
-        </div>
-
-        <dl className="grid grid-cols-1 @lg:grid-cols-3 gap-2.5 text-xs">
-          <div className="rounded-lg border border-border/80 bg-[var(--surface-sunken)]/55 px-3 py-2">
-            <dt className="text-muted-foreground">Version</dt>
-            <dd className="mt-0.5 font-mono font-medium text-foreground tabular-nums">
-              v{currentVersion}
-            </dd>
-          </div>
-          <div className="rounded-lg border border-border/80 bg-[var(--surface-sunken)]/55 px-3 py-2">
-            <dt className="text-muted-foreground">Platform</dt>
-            <dd className="mt-0.5 font-medium text-foreground">
-              {platformLabel}
-            </dd>
-          </div>
-          <div className="rounded-lg border border-border/80 bg-[var(--surface-sunken)]/55 px-3 py-2">
-            <dt className="text-muted-foreground">Architecture</dt>
-            <dd className="mt-0.5 font-mono font-medium text-foreground">
-              {appInfo?.arch ?? "unknown"}
-            </dd>
-          </div>
-        </dl>
-
-        <div className="flex flex-wrap items-center gap-2">
-          {(
-            [
-              { label: "Changelog", url: changelogUrl },
-              { label: "GitHub Releases", url: releasesUrl },
-              { label: "Security Policy", url: securityPolicyUrl },
-              { label: "Third-Party Notices", url: noticesUrl },
-            ] as const
-          ).map((link) => (
-            <Button
-              key={link.label}
-              size="xs"
-              variant="outline"
-              onClick={() => void openExternalUrl(link.url)}
-            >
-              <span>{link.label}</span>
-              <ExternalLink className="size-3" aria-hidden="true" />
-            </Button>
-          ))}
-        </div>
-
-        <div className="border-t border-border pt-4 space-y-2.5">
+        <div className="space-y-2">
           <div>
-            <h3 className="text-xs font-semibold text-muted-foreground">
-              How updates work
-            </h3>
-            <p className="mt-0.5 text-xs text-secondary-foreground leading-relaxed">
-              When a new release is available, Locker can download, verify, and
-              install the update directly when you click Install, or link you to
-              the official GitHub Release installer and SHA-256 checksums. You
-              always stay in full control of when updates install.
+            <h2 className="text-ui-heading font-semibold text-foreground">
+              About Locker
+            </h2>
+            <p className="mt-0.5 text-ui-body text-secondary-foreground max-w-[65ch]">
+              Local-first academic archive for Canvas, Gradescope, and course
+              readings.
             </p>
           </div>
+
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-ui-compact">
+            {(
+              [
+                { label: "Changelog", url: changelogUrl },
+                { label: "GitHub Releases", url: releasesUrl },
+                { label: "Security policy", url: securityPolicyUrl },
+                { label: "Third-party notices", url: noticesUrl },
+              ] as const
+            ).map((link, idx) => (
+              <span
+                key={link.label}
+                className="inline-flex items-center gap-x-3"
+              >
+                {idx > 0 && (
+                  <span aria-hidden="true" className="text-border-strong">
+                    ·
+                  </span>
+                )}
+                <button
+                  type="button"
+                  onClick={() => void openExternalUrl(link.url)}
+                  className="inline-flex items-center gap-1 font-medium text-muted-foreground hover:text-foreground transition-colors duration-[var(--duration-fast)] cursor-pointer"
+                >
+                  <span>{link.label}</span>
+                  <ExternalLink className="size-3" aria-hidden="true" />
+                </button>
+              </span>
+            ))}
+          </div>
+        </div>
+
+        <div className="border-t border-border pt-4">
           <UnsignedUpdateGuidance
             os={appInfo?.os}
             inAppUpdaterAvailable={canAutoInstall}

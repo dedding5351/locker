@@ -18,9 +18,7 @@ import { useExternalSyncActions } from "../../lib/use-external-sync";
 import { useUiStore } from "../../stores/ui-store";
 import { cn } from "@/lib/utils";
 import {
-  Badge,
   Button,
-  Card,
   Checkbox,
   Dialog,
   DialogContent,
@@ -29,21 +27,33 @@ import {
   DialogHeader,
   DialogTitle,
   Skeleton,
-  type BadgeVariant,
 } from "../ui";
 import { ExternalCourseMappingDialog } from "./ExternalCourseMappingDialog";
 
-function accountStatusBadge(account: ExternalAccount): {
+function accountStatusMeta(account: ExternalAccount): {
   label: string;
-  variant: BadgeVariant;
+  dotClass: string;
+  textClass: string;
 } {
   if (account.sessionExpired) {
-    return { label: "Session expired", variant: "warning" };
+    return {
+      label: "Session expired",
+      dotClass: "bg-[var(--status-warning)]",
+      textClass: "text-[var(--status-warning)]",
+    };
   }
   if (account.isDisconnected) {
-    return { label: "Disconnected", variant: "secondary" };
+    return {
+      label: "Disconnected",
+      dotClass: "bg-muted-foreground/55",
+      textClass: "text-muted-foreground",
+    };
   }
-  return { label: "Connected", variant: "success" };
+  return {
+    label: "Connected",
+    dotClass: "bg-[var(--status-success)]",
+    textClass: "text-[var(--status-success)]",
+  };
 }
 
 export function ExternalPlatformsSection() {
@@ -152,22 +162,15 @@ export function ExternalPlatformsSection() {
   }
 
   return (
-    <Card
+    <section
       id="connected-external-platforms"
       data-testid="external-platforms-section"
-      className="p-5 space-y-5"
+      className="space-y-4 border-b border-border pb-8"
     >
       <div>
-        <div className="flex items-center gap-2">
-          <h2 className="text-[15px] font-semibold tracking-[-0.015em] text-foreground">
-            Connected External Platforms
-          </h2>
-          {accounts.length > 0 && (
-            <span className="text-[13px] font-medium text-muted-foreground tabular-nums">
-              ({accounts.length})
-            </span>
-          )}
-        </div>
+        <h2 className="text-[15px] font-semibold tracking-[-0.015em] text-foreground">
+          Connected External Platforms
+        </h2>
         <p className="text-[13.5px] text-muted-foreground mt-0.5">
           Sync graded homework PDFs, rubrics, regrades, and programming
           autograder results from Gradescope with strictly read-only local
@@ -175,13 +178,13 @@ export function ExternalPlatformsSection() {
         </p>
       </div>
 
-      {/* Connected external accounts list: clean hairline rows, no nested card cages */}
+      {/* Connected external accounts list: clean hairline rows */}
       {isLoading ? (
         <Skeleton className="h-16 w-full" />
       ) : accounts.length > 0 ? (
         <div className="divide-y divide-border border-y border-border">
           {accounts.map((account) => {
-            const status = accountStatusBadge(account);
+            const status = accountStatusMeta(account);
             const active = !account.isDisconnected && !account.sessionExpired;
             return (
               <div
@@ -201,10 +204,28 @@ export function ExternalPlatformsSection() {
                       <span className="text-[13.5px] font-semibold text-foreground truncate">
                         {account.displayName}
                       </span>
-                      <Badge variant={status.variant}>{status.label}</Badge>
+                      <span
+                        className={cn(
+                          "inline-flex items-center gap-1.5 text-xs font-medium",
+                          status.textClass,
+                        )}
+                      >
+                        <span
+                          aria-hidden="true"
+                          className={cn(
+                            "size-1.5 rounded-full shrink-0",
+                            status.dotClass,
+                          )}
+                        />
+                        <span>{status.label}</span>
+                      </span>
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[13px] text-muted-foreground">
+                    <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-muted-foreground">
+                      <span>
+                        {account.authMethod === "sso_cookie" ? "SSO" : "Token"}
+                      </span>
+                      <span aria-hidden="true">·</span>
                       <span>
                         {account.userName ?? "Connected Student"}
                         {account.userEmail ? ` (${account.userEmail})` : ""}
@@ -218,8 +239,6 @@ export function ExternalPlatformsSection() {
                       </span>
                       <span aria-hidden="true">·</span>
                       <span className="truncate max-w-[220px]">
-                        {account.authMethod === "sso_cookie" ? "SSO" : "Token"}
-                        {" · "}
                         {account.baseUrl.replace(/^https?:\/\//, "")}
                       </span>
                       {account.lastVerifiedAt && (
@@ -326,24 +345,26 @@ export function ExternalPlatformsSection() {
       <div
         data-testid="connect-panel-gradescope"
         className={cn(
-          "space-y-3",
-          accounts.length === 0 && "border-t border-border pt-4",
+          "flex flex-col @2xl:flex-row @2xl:items-center justify-between gap-3",
+          accounts.length === 0 && "border-y border-border py-4",
         )}
       >
-        <div className="flex items-center gap-2 text-[13.5px] font-semibold text-foreground">
-          <FileCheck2 className="size-4 text-[var(--status-info)] shrink-0" />
-          <span>Gradescope</span>
+        <div className="space-y-0.5 max-w-2xl">
+          <div className="flex items-center gap-2 text-[13.5px] font-semibold text-foreground">
+            <FileCheck2 className="size-4 text-[var(--status-info)] shrink-0" />
+            <span>Gradescope</span>
+          </div>
+          <p className="text-[13px] text-muted-foreground leading-relaxed">
+            Sign in via Gradescope&apos;s isolated WebView (supports School
+            Credentials, campus SSO + Duo MFA, or direct email login) to archive
+            original &amp; graded annotated PDFs, rubrics, regrades, and
+            autograder results.
+          </p>
         </div>
-        <p className="text-[13px] text-muted-foreground leading-relaxed">
-          Sign in via Gradescope&apos;s isolated WebView (supports School
-          Credentials / campus SSO + Duo MFA or direct email login). Archives
-          original &amp; graded annotated PDFs, rubrics, regrades, and
-          programming autograder results.
-        </p>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="shrink-0">
           <Button
             size="sm"
-            variant="default"
+            variant={accounts.length === 0 ? "default" : "outline"}
             disabled={gradescopeConnecting}
             onClick={() => void handleConnectGradescope()}
           >
@@ -386,7 +407,7 @@ export function ExternalPlatformsSection() {
           </DialogHeader>
 
           {removeTarget && (
-            <div className="space-y-3">
+            <div className="space-y-3.5">
               {deleteLocalData ? (
                 <div
                   data-testid="remove-external-destructive-banner"
@@ -400,19 +421,19 @@ export function ExternalPlatformsSection() {
                   </span>
                 </div>
               ) : (
-                <div
+                <p
                   data-testid="remove-external-safety-banner"
-                  className="rounded-lg border border-[var(--status-success-border)] bg-[var(--status-success-bg)] px-3.5 py-2.5 text-[13.5px] text-[var(--status-success)] flex items-start gap-2"
+                  className="text-[13.5px] text-secondary-foreground flex items-start gap-2 leading-relaxed"
                 >
-                  <ShieldCheck className="size-4 shrink-0 mt-0.5" />
+                  <ShieldCheck className="size-4 shrink-0 mt-0.5 text-[var(--status-success)]" />
                   <span>
                     Your locally archived PDFs and Markdown files on disk will
                     be kept safely in your vault.
                   </span>
-                </div>
+                </p>
               )}
 
-              <label className="flex items-start gap-3 rounded-lg bg-[var(--surface-sunken)] p-3 cursor-pointer">
+              <label className="flex items-start gap-3 border-t border-border pt-3 cursor-pointer">
                 <Checkbox
                   checked={deleteLocalData}
                   onCheckedChange={(checked) =>
@@ -456,6 +477,6 @@ export function ExternalPlatformsSection() {
           )}
         </DialogContent>
       </Dialog>
-    </Card>
+    </section>
   );
 }

@@ -17,26 +17,24 @@ import { formatRelativeTime } from "../../lib/aurora";
 import { credentialStoreName } from "../../lib/platform";
 import { GEMINI_TIER_SOURCE_CAPS, type GeminiPlanTier } from "../../lib/types";
 import { validateGoogleOAuthCredentials } from "../../lib/validation";
+import { cn } from "@/lib/utils";
 import {
-  Badge,
   Button,
-  Card,
   Collapsible,
   CollapsibleContent,
   CollapsibleTrigger,
-  FilterPills,
   Input,
   Label,
   Skeleton,
-  type FilterPillOption,
 } from "../ui";
 
-const PLAN_TIER_OPTIONS: ReadonlyArray<FilterPillOption<GeminiPlanTier>> = [
-  { id: "free", label: `Free (${GEMINI_TIER_SOURCE_CAPS.free})` },
-  { id: "plus", label: `AI Plus (${GEMINI_TIER_SOURCE_CAPS.plus})` },
-  { id: "pro", label: `AI Pro (${GEMINI_TIER_SOURCE_CAPS.pro})` },
-  { id: "ultra", label: `AI Ultra (${GEMINI_TIER_SOURCE_CAPS.ultra})` },
-];
+const PLAN_TIER_OPTIONS: ReadonlyArray<{ id: GeminiPlanTier; label: string }> =
+  [
+    { id: "free", label: `Free (${GEMINI_TIER_SOURCE_CAPS.free})` },
+    { id: "plus", label: `AI Plus (${GEMINI_TIER_SOURCE_CAPS.plus})` },
+    { id: "pro", label: `AI Pro (${GEMINI_TIER_SOURCE_CAPS.pro})` },
+    { id: "ultra", label: `AI Ultra (${GEMINI_TIER_SOURCE_CAPS.ultra})` },
+  ];
 
 interface MappedGoogleError {
   code: string | null;
@@ -211,10 +209,10 @@ export function GeminiNotebookSection() {
 
   if (isLoading || !authStatus) {
     return (
-      <Card className="p-5 space-y-4">
+      <div className="space-y-4">
         <Skeleton className="h-5 w-40" />
         <Skeleton className="h-20 w-full" />
-      </Card>
+      </div>
     );
   }
 
@@ -222,8 +220,8 @@ export function GeminiNotebookSection() {
   const sessionExpired = Boolean(authStatus.account?.sessionExpired);
 
   return (
-    <Card
-      className="p-5 space-y-5"
+    <section
+      className="space-y-4"
       data-testid="gemini-notebook-settings-section"
     >
       {/* Header */}
@@ -249,160 +247,206 @@ export function GeminiNotebookSection() {
         </Button>
       </div>
 
-      {/* Account connection surface: clean hairline row, no nested card cage */}
-      <div className="border-y border-border py-4 space-y-3">
-        {isConnected && authStatus.account ? (
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="min-w-0 space-y-1">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="text-[13.5px] font-semibold text-foreground truncate">
-                  {authStatus.account.email}
-                </span>
-                <Badge
-                  data-testid="gemini-account-status"
-                  variant={sessionExpired ? "warning" : "success"}
-                >
-                  {sessionExpired ? "Session expired" : "Connected"}
-                </Badge>
+      {/* Account connection surface: clean hairline rows */}
+      <div className="divide-y divide-border border-y border-border">
+        <div className="py-3.5 space-y-3">
+          {isConnected && authStatus.account ? (
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="min-w-0 space-y-0.5">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-[13.5px] font-semibold text-foreground truncate">
+                    {authStatus.account.email}
+                  </span>
+                  <span
+                    data-testid="gemini-account-status"
+                    className={cn(
+                      "inline-flex items-center gap-1.5 text-xs font-medium",
+                      sessionExpired
+                        ? "text-[var(--status-warning)]"
+                        : "text-[var(--status-success)]",
+                    )}
+                  >
+                    <span
+                      aria-hidden="true"
+                      className={cn(
+                        "size-1.5 rounded-full shrink-0",
+                        sessionExpired
+                          ? "bg-[var(--status-warning)]"
+                          : "bg-[var(--status-success)]",
+                      )}
+                    />
+                    <span>
+                      {sessionExpired ? "Session expired" : "Connected"}
+                    </span>
+                  </span>
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  {authStatus.account.displayName
+                    ? `${authStatus.account.displayName} · `
+                    : ""}
+                  {authStatus.account.lastVerifiedAt
+                    ? `Verified ${formatRelativeTime(authStatus.account.lastVerifiedAt)}`
+                    : "Personal Gmail account ready for direct upload"}
+                </p>
               </div>
-              <p className="text-xs text-muted-foreground">
-                {authStatus.account.displayName
-                  ? `${authStatus.account.displayName} · `
-                  : ""}
-                {authStatus.account.lastVerifiedAt
-                  ? `Verified ${formatRelativeTime(authStatus.account.lastVerifiedAt)}`
-                  : "Personal Gmail account ready for direct upload"}
-              </p>
-            </div>
 
-            <div className="flex flex-wrap items-center gap-2 shrink-0">
-              {sessionExpired && (
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                {sessionExpired && (
+                  <Button
+                    size="sm"
+                    variant="default"
+                    data-testid="gemini-notebook-connect-btn"
+                    disabled={connecting}
+                    onClick={() => void handleConnectGoogle()}
+                  >
+                    <RefreshCw
+                      className={
+                        connecting ? "size-3.5 animate-spin" : "size-3.5"
+                      }
+                    />
+                    {connecting ? "Connecting…" : "Reconnect Google"}
+                  </Button>
+                )}
                 <Button
                   size="sm"
-                  variant="default"
-                  data-testid="gemini-notebook-connect-btn"
-                  disabled={connecting}
-                  onClick={() => void handleConnectGoogle()}
+                  variant="outline"
+                  disabled={disconnecting}
+                  onClick={() => void handleDisconnectGoogle()}
                 >
-                  <RefreshCw
-                    className={
-                      connecting ? "size-3.5 animate-spin" : "size-3.5"
-                    }
-                  />
-                  {connecting ? "Connecting…" : "Reconnect Google"}
+                  <LogOut className="size-3.5" />
+                  {disconnecting ? "Disconnecting…" : "Disconnect"}
                 </Button>
-              )}
+              </div>
+            </div>
+          ) : authStatus.oauthConfigured ? (
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="min-w-0 space-y-0.5 flex-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-[13.5px] font-medium text-foreground">
+                    Personal Google account
+                  </span>
+                  <span
+                    data-testid="gemini-account-status"
+                    className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground"
+                  >
+                    <span
+                      aria-hidden="true"
+                      className="size-1.5 rounded-full bg-muted-foreground/55 shrink-0"
+                    />
+                    <span>Not connected</span>
+                  </span>
+                </div>
+                <p className="text-[13px] text-muted-foreground leading-relaxed">
+                  Works with personal @gmail.com accounts. Make sure you have
+                  visited notebook.google.com at least once.
+                </p>
+              </div>
+
               <Button
                 size="sm"
-                variant="outline"
-                disabled={disconnecting}
-                onClick={() => void handleDisconnectGoogle()}
+                variant="default"
+                data-testid="gemini-notebook-connect-btn"
+                disabled={connecting}
+                onClick={() => void handleConnectGoogle()}
               >
-                <LogOut className="size-3.5" />
-                {disconnecting ? "Disconnecting…" : "Disconnect"}
+                <ShieldCheck className="size-3.5" />
+                {connecting ? "Signing in…" : "Sign in with Google"}
               </Button>
             </div>
-          </div>
-        ) : authStatus.oauthConfigured ? (
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="min-w-0 space-y-1 flex-1">
+          ) : (
+            <div className="space-y-1">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="text-[13.5px] font-medium text-foreground">
-                  Personal Google account
+                  Direct cloud upload not configured
                 </span>
-                <Badge data-testid="gemini-account-status" variant="secondary">
-                  Not connected
-                </Badge>
+                <span
+                  data-testid="gemini-account-status"
+                  className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground"
+                >
+                  <span
+                    aria-hidden="true"
+                    className="size-1.5 rounded-full bg-muted-foreground/55 shrink-0"
+                  />
+                  <span>Local pack ready</span>
+                </span>
               </div>
               <p className="text-[13px] text-muted-foreground leading-relaxed">
-                Works with personal @gmail.com accounts. Make sure you have
-                visited notebook.google.com at least once.
+                Source builds work right away using Save Pack to Folder inside
+                any course. To enable 1-click cloud upload, add your own Google
+                Cloud Desktop OAuth Client ID below.
               </p>
             </div>
+          )}
 
-            <Button
-              size="sm"
-              variant="default"
-              data-testid="gemini-notebook-connect-btn"
-              disabled={connecting}
-              onClick={() => void handleConnectGoogle()}
+          {connectError && (
+            <div
+              role="alert"
+              className="rounded-lg border border-[var(--status-warning-border)] bg-[var(--status-warning-bg)] px-3.5 py-2.5 flex flex-wrap items-start justify-between gap-3"
             >
-              <ShieldCheck className="size-3.5" />
-              {connecting ? "Signing in…" : "Sign in with Google"}
-            </Button>
-          </div>
-        ) : (
-          <div className="space-y-2">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="text-[13.5px] font-medium text-foreground">
-                Direct cloud upload not configured
-              </span>
-              <Badge data-testid="gemini-account-status" variant="secondary">
-                Local pack ready
-              </Badge>
+              <div className="flex items-start gap-2 min-w-0 flex-1">
+                <AlertTriangle className="size-4 shrink-0 text-[var(--status-warning)] mt-0.5" />
+                <p className="text-[13px] text-foreground leading-relaxed">
+                  {connectError.message}
+                </p>
+              </div>
+              {connectError.showOpenWebAction && (
+                <Button
+                  size="xs"
+                  variant="outline"
+                  onClick={() =>
+                    void openExternalUrl("https://notebook.google.com")
+                  }
+                >
+                  <ExternalLink className="size-3" />
+                  Open notebook.google.com
+                </Button>
+              )}
             </div>
-            <p className="text-[13px] text-muted-foreground leading-relaxed">
-              Source builds work right away using Save Pack to Folder inside any
-              course. To enable 1-click cloud upload, add your own Google Cloud
-              Desktop OAuth Client ID below.
-            </p>
-          </div>
-        )}
-
-        {connectError && (
-          <div
-            role="alert"
-            className="rounded-lg border border-[var(--status-warning-border)] bg-[var(--status-warning-bg)] px-3.5 py-2.5 flex flex-wrap items-start justify-between gap-3"
-          >
-            <div className="flex items-start gap-2 min-w-0 flex-1">
-              <AlertTriangle className="size-4 shrink-0 text-[var(--status-warning)] mt-0.5" />
-              <p className="text-[13px] text-foreground leading-relaxed">
-                {connectError.message}
-              </p>
-            </div>
-            {connectError.showOpenWebAction && (
-              <Button
-                size="xs"
-                variant="outline"
-                onClick={() =>
-                  void openExternalUrl("https://notebook.google.com")
-                }
-              >
-                <ExternalLink className="size-3" />
-                Open notebook.google.com
-              </Button>
-            )}
-          </div>
-        )}
-      </div>
-
-      {/* Plan source limit selector (compact horizontal alignment on desktop) */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h3 className="text-[13.5px] font-medium text-foreground">
-            Notebook source limit
-          </h3>
-          <p className="text-[13px] text-muted-foreground mt-0.5">
-            Sizes exported study bundles to match your Google plan cap.
-          </p>
+          )}
         </div>
 
-        <FilterPills
-          ariaLabel="Notebook source limit"
-          options={PLAN_TIER_OPTIONS.map((opt) => ({
-            ...opt,
-            disabled: updatingTier,
-          }))}
-          value={authStatus.planTier}
-          onChange={(tier) => void handleTierChange(tier)}
-          variant="primary"
-          size="default"
-          className="rounded-lg bg-[var(--surface-sunken)] p-1 w-fit max-w-full"
-        />
+        {/* Plan source limit connected segmented control */}
+        <div className="py-3.5 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h3 className="text-[13.5px] font-medium text-foreground">
+              Notebook source limit
+            </h3>
+            <p className="text-xs text-muted-foreground mt-0.5">
+              Sizes exported study bundles to match your Google plan cap.
+            </p>
+          </div>
+
+          <div
+            role="group"
+            aria-label="Notebook source limit"
+            className="inline-flex flex-wrap items-center rounded-lg bg-[var(--surface-sunken)] p-0.5 border border-border/60"
+          >
+            {PLAN_TIER_OPTIONS.map((opt) => {
+              const selected = authStatus.planTier === opt.id;
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  disabled={updatingTier}
+                  aria-pressed={selected}
+                  onClick={() => void handleTierChange(opt.id)}
+                  className={cn(
+                    "h-7.5 px-3 rounded-md text-[13px] whitespace-nowrap tabular-nums cursor-pointer disabled:pointer-events-none disabled:opacity-50 outline-none focus-visible:ring-2 focus-visible:ring-ring/40 transition-[background-color,color,box-shadow] duration-[var(--duration-fast)] ease-[var(--ease-out-quart)]",
+                    selected
+                      ? "bg-card text-foreground font-medium shadow-2xs"
+                      : "text-muted-foreground hover:text-foreground",
+                  )}
+                >
+                  {opt.label}
+                </button>
+              );
+            })}
+          </div>
+        </div>
       </div>
 
       {/* Collapsed Advanced: Custom Google OAuth Credentials */}
-      <div className="border-t border-border pt-4">
+      <div>
         <Collapsible open={advancedOpen} onOpenChange={setAdvancedOpen}>
           <CollapsibleTrigger asChild>
             <button
@@ -422,9 +466,13 @@ export function GeminiNotebookSection() {
                 </span>
               </span>
               {authStatus.usingCustomOAuthClient && (
-                <Badge variant="info" className="shrink-0">
-                  Custom active
-                </Badge>
+                <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--status-info)] shrink-0">
+                  <span
+                    aria-hidden="true"
+                    className="size-1.5 rounded-full bg-[var(--status-info)] shrink-0"
+                  />
+                  <span>Custom active</span>
+                </span>
               )}
             </button>
           </CollapsibleTrigger>
@@ -438,7 +486,7 @@ export function GeminiNotebookSection() {
 
             {authStatus.usingCustomOAuthClient &&
               authStatus.customClientIdPreview && (
-                <div className="rounded-lg border border-[var(--status-info-border)] bg-[var(--status-info-bg)]/60 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+                <div className="rounded-lg bg-[var(--surface-sunken)] px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
                   <div className="min-w-0 space-y-0.5">
                     <p className="font-medium text-foreground">
                       Using custom OAuth client:{" "}
@@ -455,9 +503,10 @@ export function GeminiNotebookSection() {
                       </p>
                     )}
                   </div>
-                  <Badge variant="success">
-                    Saved in {credentialStoreName()}
-                  </Badge>
+                  <span className="inline-flex items-center gap-1.5 font-medium text-[var(--status-success)]">
+                    <ShieldCheck className="size-3.5 shrink-0" />
+                    <span>Saved in {credentialStoreName()}</span>
+                  </span>
                 </div>
               )}
 
@@ -552,6 +601,6 @@ export function GeminiNotebookSection() {
           </CollapsibleContent>
         </Collapsible>
       </div>
-    </Card>
+    </section>
   );
 }

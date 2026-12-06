@@ -41,7 +41,7 @@ export interface ModulesTabProps {
 
 function moduleItemIcon(item: ModuleItemDto) {
   if (item.localStatus === "streaming_embed") {
-    return <Film className="size-3.5 text-[var(--status-purple)]" />;
+    return <Film className="size-4 text-[var(--status-purple)]" />;
   }
   if (item.localStatus === "external_platform") {
     const ext = getExternalPlatformBookmarkBadge({
@@ -52,64 +52,68 @@ function moduleItemIcon(item: ModuleItemDto) {
       anchorText: null,
     });
     if (ext.label === "Course Q&A") {
-      return (
-        <MessageSquareText className="size-3.5 text-[var(--status-info)]" />
-      );
+      return <MessageSquareText className="size-4 text-[var(--status-info)]" />;
     }
     if (ext.platformKind === "gradescope") {
-      return <FileCheck2 className="size-3.5 text-[var(--status-info)]" />;
+      return <FileCheck2 className="size-4 text-[var(--status-info)]" />;
     }
     if (ext.platformKind === "github") {
-      return <Code2 className="size-3.5 text-foreground/80" />;
+      return <Code2 className="size-4 text-foreground/80" />;
     }
     if (ext.platformKind === "hbsp" || ext.platformKind === "courseware") {
-      return <BookOpen className="size-3.5 text-[var(--status-warning)]" />;
+      return <BookOpen className="size-4 text-[var(--status-warning)]" />;
     }
-    return <Globe className="size-3.5 text-[var(--status-info)]" />;
+    return <Globe className="size-4 text-[var(--status-info)]" />;
   }
 
   switch (item.itemType) {
     case "Page":
-      return <BookOpen className="size-3.5 text-muted-foreground" />;
+      return <BookOpen className="size-4 text-muted-foreground" />;
     case "File":
-      return <FileText className="size-3.5 text-[var(--status-error)]/80" />;
+      return <FileText className="size-4 text-muted-foreground" />;
     case "Assignment":
-      return <Briefcase className="size-3.5 text-[var(--status-success)]" />;
+      return <Briefcase className="size-4 text-muted-foreground" />;
     case "Discussion":
-      return <MessageSquare className="size-3.5 text-[var(--status-purple)]" />;
+      return <MessageSquare className="size-4 text-muted-foreground" />;
     case "Quiz":
-      return <HelpCircle className="size-3.5 text-[var(--status-warning)]" />;
+      return <HelpCircle className="size-4 text-muted-foreground" />;
     case "ExternalUrl":
     case "ExternalTool":
-      return <Globe className="size-3.5 text-[var(--status-info)]" />;
+      return <Globe className="size-4 text-[var(--status-info)]" />;
     default:
-      return <FileText className="size-3.5 text-muted-foreground" />;
+      return <FileText className="size-4 text-muted-foreground" />;
   }
 }
 
-function localStatusBadge(
+function resolveModuleItemStatus(
   status: string | null,
   item?: Pick<ModuleItemDto, "title" | "externalUrl">,
 ): {
   label: string;
-  variant: BadgeVariant;
+  exceptionalVariant?: BadgeVariant;
 } | null {
   if (!status) return null;
   switch (status) {
     case "downloaded":
     case "saved":
+      return { label: "Saved" };
     case "graded":
-      return {
-        label: status === "graded" ? "Graded" : "Saved",
-        variant: "success",
-      };
+      return { label: "Graded" };
     case "archived":
-      return { label: "Archived", variant: "info" };
+      return { label: "Archived" };
     case "auth_required":
     case "paywalled":
-      return { label: "Auth Required", variant: "warning" };
+      return { label: "Auth Required", exceptionalVariant: "warning" };
+    case "unreachable":
+    case "failed":
+      return {
+        label: formatResourceStatus(status),
+        exceptionalVariant: "destructive",
+      };
+    case "too_large":
+      return { label: "Too Large", exceptionalVariant: "warning" };
     case "streaming_embed":
-      return { label: "Video / Stream", variant: "purple" };
+      return { label: "Video / Stream" };
     case "external_platform": {
       if (item) {
         const ext = getExternalPlatformBookmarkBadge({
@@ -119,12 +123,12 @@ function localStatusBadge(
           title: item.title,
           anchorText: null,
         });
-        return { label: ext.label, variant: ext.variant };
+        return { label: ext.label };
       }
-      return { label: "External Platform", variant: "info" };
+      return { label: "External Platform" };
     }
     default:
-      return { label: formatResourceStatus(status), variant: "secondary" };
+      return { label: formatResourceStatus(status) };
   }
 }
 
@@ -266,7 +270,7 @@ export function ModulesTab({ courseId }: ModulesTabProps) {
               <CollapsibleTrigger asChild>
                 <button
                   type="button"
-                  className="w-full flex items-center justify-between gap-3 px-4 py-3 cursor-pointer text-left outline-none transition-colors duration-[var(--duration-fast)] hover:bg-[var(--surface-hover)] focus-visible:bg-[var(--surface-hover)]"
+                  className="w-full flex items-center justify-between gap-3 px-4 py-3 cursor-pointer text-left outline-none transition-colors duration-150 hover:bg-[var(--surface-hover)] focus-visible:bg-[var(--surface-hover)]"
                 >
                   <div className="flex items-center gap-2 min-w-0">
                     {open ? (
@@ -298,7 +302,7 @@ export function ModulesTab({ courseId }: ModulesTabProps) {
                         </li>
                       );
                     }
-                    const statusBadge = localStatusBadge(
+                    const statusInfo = resolveModuleItemStatus(
                       item.localStatus,
                       item,
                     );
@@ -308,7 +312,7 @@ export function ModulesTab({ courseId }: ModulesTabProps) {
                           type="button"
                           onClick={() => handleSelectItem(item)}
                           style={{ paddingLeft: `${16 + item.indent * 18}px` }}
-                          className="w-full flex items-center justify-between gap-3 pr-4 py-2.5 text-left cursor-pointer outline-none transition-colors duration-[var(--duration-fast)] hover:bg-[var(--surface-hover)] focus-visible:bg-[var(--surface-hover)]"
+                          className="w-full flex items-center justify-between gap-3 pr-4 py-2.5 text-left cursor-pointer outline-none transition-colors duration-150 hover:bg-[var(--surface-hover)] focus-visible:bg-[var(--surface-hover)]"
                         >
                           <div className="flex items-center gap-2.5 min-w-0">
                             <span className="shrink-0">
@@ -324,11 +328,16 @@ export function ModulesTab({ courseId }: ModulesTabProps) {
                             </div>
                           </div>
                           <div className="flex items-center gap-2 shrink-0">
-                            {statusBadge && (
-                              <Badge variant={statusBadge.variant}>
-                                {statusBadge.label}
-                              </Badge>
-                            )}
+                            {statusInfo &&
+                              (statusInfo.exceptionalVariant ? (
+                                <Badge variant={statusInfo.exceptionalVariant}>
+                                  {statusInfo.label}
+                                </Badge>
+                              ) : (
+                                <span className="text-xs text-muted-foreground">
+                                  {statusInfo.label}
+                                </span>
+                              ))}
                             {(item.itemType === "ExternalUrl" ||
                               item.itemType === "ExternalTool") &&
                               !item.linkedResourceId && (

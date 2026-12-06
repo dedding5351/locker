@@ -2,6 +2,7 @@ import { useEffect, useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
   AlertTriangle,
+  BookOpen,
   Briefcase,
   Building2,
   FileText,
@@ -10,7 +11,6 @@ import {
   Plus,
   RefreshCw,
   Search,
-  Sparkles,
 } from "lucide-react";
 import { ipc } from "../../lib/ipc";
 import type { CanvasAccount, CourseSummary } from "../../lib/types";
@@ -94,7 +94,7 @@ function renderRecentIcon(target: InspectorTarget) {
 }
 
 const QUICK_SCOPE_LINK_CLASS =
-  "text-[13.5px] font-medium text-secondary-foreground hover:text-primary cursor-pointer rounded-xs outline-none focus-visible:ring-2 focus-visible:ring-ring/40 transition-colors duration-[var(--duration-fast)] ease-[var(--ease-out-quart)]";
+  "text-[13.5px] font-medium text-secondary-foreground hover:text-primary cursor-pointer rounded-xs outline-none focus-visible:ring-2 focus-visible:ring-ring/40 transition-colors duration-150 ease-[var(--ease-out-quart)]";
 
 export function HomeDashboard() {
   const openCourse = useUiStore((s) => s.openCourse);
@@ -261,7 +261,7 @@ export function HomeDashboard() {
           <Skeleton className="h-8.5 w-32 rounded-lg" />
         </div>
         <Skeleton className="h-11 w-full rounded-xl" />
-        <div className="grid grid-cols-1 @2xl:grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 @2xl:grid-cols-2 gap-3.5">
           <Skeleton className="h-36 rounded-xl" />
           <Skeleton className="h-36 rounded-xl" />
         </div>
@@ -325,13 +325,13 @@ export function HomeDashboard() {
               {viewingDemoVault && (
                 <div
                   data-testid="demo-vault-indicator"
-                  className="inline-flex items-center gap-1.5 rounded-full border border-border/80 bg-[var(--surface-sunken)] px-2.5 py-0.5 text-xs text-muted-foreground"
+                  className="inline-flex items-center gap-1.5 text-[13.5px] text-muted-foreground"
                 >
-                  <Sparkles
-                    className="size-3 text-primary shrink-0"
+                  <span
                     aria-hidden="true"
+                    className="size-1.5 rounded-full bg-primary/80 shrink-0"
                   />
-                  <span className="font-medium text-foreground">
+                  <span className="font-medium text-secondary-foreground">
                     Demo Vault
                   </span>
                   <span aria-hidden="true" className="text-muted-foreground/50">
@@ -340,7 +340,7 @@ export function HomeDashboard() {
                   <button
                     type="button"
                     onClick={() => openSettings("accounts")}
-                    className="font-medium text-primary hover:underline underline-offset-2 cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-ring/40 rounded-xs"
+                    className="font-medium text-primary hover:underline underline-offset-4 cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-ring/40 rounded-xs transition-colors duration-150"
                   >
                     Connect Canvas
                   </button>
@@ -386,7 +386,7 @@ export function HomeDashboard() {
                   onClick={() => setSyncDrawerOpen(true)}
                   aria-label={syncStatusAriaLabel}
                   title={autoSyncTooltip}
-                  className="inline-flex items-center gap-1.5 text-[13.5px] text-muted-foreground hover:text-foreground underline-offset-4 hover:underline cursor-pointer rounded-xs outline-none focus-visible:ring-2 focus-visible:ring-ring/40 transition-colors duration-[var(--duration-fast)] ease-[var(--ease-out-quart)]"
+                  className="inline-flex items-center gap-1.5 text-[13.5px] text-muted-foreground hover:text-foreground underline-offset-4 hover:underline cursor-pointer rounded-xs outline-none focus-visible:ring-2 focus-visible:ring-ring/40 transition-colors duration-150 ease-[var(--ease-out-quart)]"
                 >
                   {isSyncRunning ? (
                     <>
@@ -430,7 +430,7 @@ export function HomeDashboard() {
             data-testid="home-search-trigger"
             aria-keyshortcuts="Meta+K Control+K"
             onClick={() => openCommandPalette("all")}
-            className="w-full h-11 px-3.5 rounded-xl border border-border bg-card shadow-[0_1px_2px_rgba(17,22,35,0.04)] dark:shadow-none flex items-center justify-between gap-3 text-left cursor-pointer transition-[border-color,box-shadow,background-color] duration-[var(--duration-fast)] ease-[var(--ease-out-quart)] hover:border-[var(--border-strong)] hover:shadow-[0_2px_8px_-4px_rgba(17,22,35,0.12)] dark:hover:shadow-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
+            className="w-full h-10.5 px-3.5 rounded-xl border border-border bg-card flex items-center justify-between gap-3 text-left cursor-pointer transition-[background-color,border-color] duration-150 ease-[var(--ease-out-quart)] hover:border-[var(--border-strong)] hover:bg-[var(--surface-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
           >
             <span className="flex min-w-0 items-center gap-2.5">
               <Search
@@ -561,24 +561,24 @@ export function HomeDashboard() {
       {/* Main course tiers & earned recents */}
       {allCoursesCount === 0 ? (
         <EmptyState
-          icon={<Sparkles className="size-5" aria-hidden="true" />}
+          icon={<BookOpen className="size-5" aria-hidden="true" />}
           title="No courses archived yet"
           description="Connect a school Canvas account and choose active or concluded courses to build your local archive."
           action={
-            <div className="flex flex-wrap items-center justify-center gap-2">
+            <div className="flex flex-wrap items-center justify-center gap-4">
               <Button variant="default" onClick={() => openAddCoursesModal()}>
                 <Plus className="size-3.5" aria-hidden="true" />
                 Add Courses
               </Button>
-              <Button
-                variant="outline"
+              <button
+                type="button"
                 onClick={() =>
                   openAddAccountModal({ mode: "add", returnToAddCourses: true })
                 }
+                className="text-[13.5px] font-medium text-secondary-foreground hover:text-foreground underline-offset-4 hover:underline cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-ring/40 rounded-xs transition-colors duration-150"
               >
-                <Globe className="size-3.5" aria-hidden="true" />
                 Add Canvas Account
-              </Button>
+              </button>
             </div>
           }
         />
@@ -588,7 +588,7 @@ export function HomeDashboard() {
           title="No archived courses for this account yet"
           description="Add courses from this Canvas account or switch back to all accounts."
           action={
-            <div className="flex flex-wrap items-center justify-center gap-2">
+            <div className="flex flex-wrap items-center justify-center gap-4">
               <Button
                 variant="default"
                 onClick={() => openAddCoursesModal(effectiveInstitutionFilter)}
@@ -596,12 +596,13 @@ export function HomeDashboard() {
                 <Plus className="size-3.5" aria-hidden="true" />
                 Add Courses
               </Button>
-              <Button
-                variant="outline"
+              <button
+                type="button"
                 onClick={() => setSelectedInstitutionId("all")}
+                className="text-[13.5px] font-medium text-secondary-foreground hover:text-foreground underline-offset-4 hover:underline cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-ring/40 rounded-xs transition-colors duration-150"
               >
                 Show every account
-              </Button>
+              </button>
             </div>
           }
         />
@@ -639,7 +640,7 @@ export function HomeDashboard() {
               </div>
 
               {activeTermGroups.length === 1 ? (
-                <div className="grid grid-cols-1 @2xl:grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 @2xl:grid-cols-2 gap-3.5">
                   {activeTermGroups[0].courses.map((course) => (
                     <CourseCard
                       key={course.id}
@@ -664,7 +665,7 @@ export function HomeDashboard() {
                       >
                         {group.label}
                       </h3>
-                      <div className="grid grid-cols-1 @2xl:grid-cols-2 gap-4">
+                      <div className="grid grid-cols-1 @2xl:grid-cols-2 gap-3.5">
                         {group.courses.map((course) => (
                           <CourseCard
                             key={course.id}
@@ -705,19 +706,19 @@ export function HomeDashboard() {
                 <button
                   type="button"
                   onClick={clearRecentOpened}
-                  className="text-[13.5px] text-muted-foreground hover:text-foreground cursor-pointer rounded-xs outline-none focus-visible:ring-2 focus-visible:ring-ring/40 transition-colors duration-[var(--duration-fast)] ease-[var(--ease-out-quart)]"
+                  className="text-[13.5px] text-muted-foreground hover:text-foreground cursor-pointer rounded-xs outline-none focus-visible:ring-2 focus-visible:ring-ring/40 transition-colors duration-150 ease-[var(--ease-out-quart)]"
                 >
                   Clear
                 </button>
               </div>
-              <div className="rounded-xl border border-border bg-card divide-y divide-border overflow-hidden shadow-[0_1px_2px_rgba(17,22,35,0.04)] dark:shadow-none">
+              <div className="rounded-xl border border-border bg-card divide-y divide-border overflow-hidden">
                 {visibleRecentOpened.map(
                   ({ entry, shortCode, courseTooltip }) => (
                     <button
                       key={entry.key}
                       type="button"
                       onClick={() => openInspector(entry.target)}
-                      className="w-full flex items-center justify-between gap-3 px-4 py-2.5 text-left hover:bg-[var(--surface-hover)] cursor-pointer transition-colors duration-[var(--duration-fast)] ease-[var(--ease-out-quart)] outline-none focus-visible:bg-[var(--surface-hover)] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/40"
+                      className="w-full flex items-center justify-between gap-3 px-4 py-2.5 text-left hover:bg-[var(--surface-hover)] cursor-pointer transition-colors duration-150 ease-[var(--ease-out-quart)] outline-none focus-visible:bg-[var(--surface-hover)] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/40"
                     >
                       <span className="flex min-w-0 flex-1 items-center gap-2.5">
                         {renderRecentIcon(entry.target)}

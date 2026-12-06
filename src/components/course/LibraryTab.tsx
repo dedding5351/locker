@@ -26,6 +26,7 @@ import {
   LIBRARY_CATEGORIES,
   LibraryViewToggle,
   formatLibraryItemStatus,
+  isExceptionalLibraryStatus,
   libraryStatusVariant,
   renderLibraryItemIcon,
 } from "./AllReadingsView";
@@ -134,78 +135,103 @@ export function LibraryTab({ courseId }: LibraryTabProps) {
         />
       ) : viewMode === "grid" ? (
         <div className="grid grid-cols-1 @lg:grid-cols-2 @3xl:grid-cols-3 gap-3">
-          {items.map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => handleOpen(item)}
-              className="min-w-0 text-left rounded-xl border border-border bg-card p-3.5 shadow-[0_1px_2px_rgba(17,22,35,0.04)] dark:shadow-none cursor-pointer space-y-2 outline-none transition-[border-color,background-color] duration-[var(--duration-fast)] ease-[var(--ease-out-quart)] hover:border-[var(--border-strong)] hover:bg-[var(--surface-hover)] focus-visible:ring-2 focus-visible:ring-ring/40"
-            >
-              <div className="flex items-center justify-between gap-2">
-                {renderLibraryItemIcon(item)}
-                <Badge variant={libraryStatusVariant(item.status, item)}>
-                  {formatLibraryItemStatus(item.status, item)}
-                </Badge>
-              </div>
-              <p className="text-[13.5px] font-medium text-foreground line-clamp-2 leading-snug">
-                {item.title}
-              </p>
-              <p className="text-xs text-muted-foreground truncate tabular-nums">
-                {item.domain ?? item.filename ?? "Saved locally"}
-                {item.sizeBytes ? ` · ${formatBytes(item.sizeBytes)}` : ""}
-              </p>
-            </button>
-          ))}
+          {items.map((item) => {
+            const exceptional = isExceptionalLibraryStatus(item.status);
+            const statusText = formatLibraryItemStatus(item.status, item);
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => handleOpen(item)}
+                className="min-w-0 text-left rounded-xl border border-border bg-card p-3.5 cursor-pointer space-y-1.5 outline-none transition-[background-color,border-color] duration-150 ease-[var(--ease-out-quart)] hover:border-[var(--border-strong)] hover:bg-[var(--surface-hover)] focus-visible:ring-2 focus-visible:ring-ring/40"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  {renderLibraryItemIcon(item)}
+                  {exceptional ? (
+                    <Badge variant={libraryStatusVariant(item.status, item)}>
+                      {statusText}
+                    </Badge>
+                  ) : (
+                    <span className="text-xs text-muted-foreground">
+                      {statusText}
+                    </span>
+                  )}
+                </div>
+                <p className="text-[13.5px] font-medium text-foreground line-clamp-2 leading-snug">
+                  {item.title}
+                </p>
+                <p className="text-xs text-muted-foreground truncate tabular-nums">
+                  {item.domain ?? item.filename ?? "Saved locally"}
+                  {item.sizeBytes ? ` · ${formatBytes(item.sizeBytes)}` : ""}
+                </p>
+              </button>
+            );
+          })}
         </div>
       ) : (
         <Card className="divide-y divide-border overflow-hidden">
-          {items.map((item) => (
-            <div
-              key={item.id}
-              onClick={() => handleOpen(item)}
-              role="button"
-              tabIndex={0}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" || e.key === " ") {
-                  e.preventDefault();
-                  handleOpen(item);
-                }
-              }}
-              className="flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 cursor-pointer outline-none transition-colors duration-[var(--duration-fast)] hover:bg-[var(--surface-hover)] focus-visible:bg-[var(--surface-hover)]"
-            >
-              <div className="flex items-center gap-3 min-w-0 flex-1">
-                <div className="size-8 rounded-lg bg-[var(--surface-sunken)] flex items-center justify-center shrink-0">
-                  {renderLibraryItemIcon(item)}
+          {items.map((item) => {
+            const exceptional = isExceptionalLibraryStatus(item.status);
+            const statusText = formatLibraryItemStatus(item.status, item);
+            const relTime = item.updatedAt
+              ? formatRelativeTime(item.updatedAt)
+              : null;
+            return (
+              <div
+                key={item.id}
+                onClick={() => handleOpen(item)}
+                role="button"
+                tabIndex={0}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    handleOpen(item);
+                  }
+                }}
+                className="flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 cursor-pointer outline-none transition-colors duration-150 hover:bg-[var(--surface-hover)] focus-visible:bg-[var(--surface-hover)]"
+              >
+                <div className="flex items-start gap-2.5 min-w-0 flex-1">
+                  <span className="mt-0.5 shrink-0">
+                    {renderLibraryItemIcon(item)}
+                  </span>
+                  <div className="min-w-0">
+                    <p className="text-[13.5px] font-medium text-foreground truncate">
+                      {item.title}
+                    </p>
+                    <p className="text-xs text-muted-foreground truncate mt-0.5 tabular-nums">
+                      {item.domain ??
+                        item.filename ??
+                        item.localPath ??
+                        "External"}
+                      {item.sizeBytes
+                        ? ` · ${formatBytes(item.sizeBytes)}`
+                        : ""}
+                      {item.readingTimeMin
+                        ? ` · ${item.readingTimeMin} min read`
+                        : ""}
+                      {item.discoveredVia === "html_link"
+                        ? " · Recovered from page"
+                        : ""}
+                    </p>
+                  </div>
                 </div>
-                <div className="min-w-0">
-                  <p className="text-[13.5px] font-medium text-foreground truncate">
-                    {item.title}
-                  </p>
-                  <p className="text-xs text-muted-foreground truncate mt-0.5 tabular-nums">
-                    {item.domain ??
-                      item.filename ??
-                      item.localPath ??
-                      "External"}
-                    {item.sizeBytes ? ` · ${formatBytes(item.sizeBytes)}` : ""}
-                    {item.readingTimeMin
-                      ? ` · ${item.readingTimeMin} min read`
-                      : ""}
-                    {item.discoveredVia === "html_link"
-                      ? " · Recovered from page"
-                      : ""}
-                  </p>
+                <div className="flex items-center gap-2 shrink-0 text-xs tabular-nums text-muted-foreground">
+                  {exceptional ? (
+                    <Badge variant={libraryStatusVariant(item.status, item)}>
+                      {statusText}
+                    </Badge>
+                  ) : (
+                    <span>{statusText}</span>
+                  )}
+                  {relTime && (
+                    <span className="hidden @lg:inline">
+                      {!exceptional ? `· ${relTime}` : relTime}
+                    </span>
+                  )}
                 </div>
               </div>
-              <div className="flex items-center gap-2.5 shrink-0">
-                <Badge variant={libraryStatusVariant(item.status, item)}>
-                  {formatLibraryItemStatus(item.status, item)}
-                </Badge>
-                <span className="text-xs text-muted-foreground tabular-nums hidden @lg:inline">
-                  {formatRelativeTime(item.updatedAt)}
-                </span>
-              </div>
-            </div>
-          ))}
+            );
+          })}
         </Card>
       )}
     </div>

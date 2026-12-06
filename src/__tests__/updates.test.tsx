@@ -388,7 +388,7 @@ describe("In-app release updates (store, controller, modal, rail, and Settings)"
         expect(successSpy).toHaveBeenCalledWith(
           "Updated to Locker v0.2.0",
           expect.objectContaining({
-            action: expect.objectContaining({ label: "What's New" }),
+            action: expect.objectContaining({ label: "What's new" }),
           }),
         );
       });
@@ -456,11 +456,11 @@ describe("In-app release updates (store, controller, modal, rail, and Settings)"
         await screen.findByText("Locker v0.2.0 is available"),
       ).toBeInTheDocument();
       expect(
-        screen.getByText("New features and fixes are ready to download."),
+        screen.getByText("A new release is ready to download."),
       ).toBeInTheDocument();
 
-      // Clicking "View Update" opens UpdateModal
-      await user.click(screen.getByRole("button", { name: "View Update" }));
+      // Clicking "View update" opens UpdateModal
+      await user.click(screen.getByRole("button", { name: "View update" }));
       expect(useUpdateStore.getState().modalOpen).toBe(true);
     });
 
@@ -668,20 +668,44 @@ describe("In-app release updates (store, controller, modal, rail, and Settings)"
       const blockedLink = within(notes).getByText("ignore unsafe");
       expect(blockedLink).not.toHaveAttribute("href");
 
-      // Download card + SHA-256 copy + alternate installer
+      // Download section + SHA-256 copy + collapsed alternate installers disclosure
+      const downloadSection = within(modal).getByTestId("update-download-card");
       expect(
-        within(modal).getByText("Locker_0.2.0_aarch64.dmg"),
+        within(downloadSection).getByText("Locker_0.2.0_aarch64.dmg"),
       ).toBeInTheDocument();
-      expect(within(modal).getByText("18 MB")).toBeInTheDocument();
+      expect(within(downloadSection).getByText("18 MB")).toBeInTheDocument();
 
       await user.click(
-        within(modal).getByRole("button", { name: "Copy SHA-256 checksum" }),
+        within(downloadSection).getByRole("button", {
+          name: "Copy SHA-256 checksum",
+        }),
       );
       expect(writeTextMock).toHaveBeenCalledWith(
         SAMPLE_RELEASE.recommendedAsset?.sha256,
       );
 
-      // Unsigned guidance highlights macOS first with Gatekeeper + Keychain Always Allow notes
+      // Alternate installers and checksums start collapsed behind quiet disclosure
+      expect(
+        within(downloadSection).queryByText(/Windows MSI Installer/i),
+      ).not.toBeInTheDocument();
+      await user.click(
+        within(downloadSection).getByRole("button", {
+          name: /Other platforms & checksums/i,
+        }),
+      );
+      expect(
+        within(downloadSection).getByText(/Windows MSI Installer/i),
+      ).toBeInTheDocument();
+      await user.click(
+        within(downloadSection).getByRole("button", { name: "SHA256SUMS.txt" }),
+      );
+      expect(openSpy).toHaveBeenCalledWith(
+        SAMPLE_RELEASE.checksumsUrl,
+        "_blank",
+        "noopener,noreferrer",
+      );
+
+      // Unsigned guidance shows ONLY primary macOS steps prominently; secondary OSes are collapsed
       const guidance = within(modal).getByTestId("unsigned-update-guidance");
       expect(guidance).toHaveTextContent(/Privacy & Security/i);
       expect(guidance).toHaveTextContent(/Open Anyway/i);
@@ -690,11 +714,39 @@ describe("In-app release updates (store, controller, modal, rail, and Settings)"
       );
       expect(guidance).toHaveTextContent(/io\.github\.dedding5351\.locker/i);
       expect(guidance).toHaveTextContent(/Always Allow/i);
-      expect(guidance).toHaveTextContent(/More info → Run anyway/i);
-      expect(guidance).toHaveTextContent(/Linux Secret Service/i);
       expect(
         within(guidance).getByTestId("update-guidance-macos"),
       ).toHaveAttribute("data-primary", "true");
+      expect(
+        within(guidance).queryByTestId("update-guidance-windows"),
+      ).not.toBeInTheDocument();
+      expect(
+        within(guidance).queryByTestId("update-guidance-linux"),
+      ).not.toBeInTheDocument();
+
+      await user.click(
+        within(guidance).getByRole("button", {
+          name: "Copy Gatekeeper command",
+        }),
+      );
+      expect(writeTextMock).toHaveBeenCalledWith(
+        "xattr -cr /Applications/Locker.app",
+      );
+
+      // Expanding "Other operating systems" reveals Windows and Linux guidance
+      await user.click(
+        within(guidance).getByRole("button", {
+          name: /Other operating systems/i,
+        }),
+      );
+      expect(
+        within(guidance).getByTestId("update-guidance-windows"),
+      ).not.toHaveAttribute("data-primary");
+      expect(guidance).toHaveTextContent(/More info → Run anyway/i);
+      expect(
+        within(guidance).getByTestId("update-guidance-linux"),
+      ).not.toHaveAttribute("data-primary");
+      expect(guidance).toHaveTextContent(/Linux Secret Service/i);
 
       // Primary download CTA opens recommended asset URL
       await user.click(
@@ -747,9 +799,12 @@ describe("In-app release updates (store, controller, modal, rail, and Settings)"
       expect(
         within(modal).getByTestId("update-guidance-windows"),
       ).toHaveAttribute("data-primary", "true");
+      expect(
+        within(modal).queryByTestId("update-guidance-macos"),
+      ).not.toBeInTheDocument();
 
       await user.click(
-        within(modal).getByRole("button", { name: /Open GitHub Release/i }),
+        within(modal).getByRole("button", { name: /Open GitHub release/i }),
       );
       expect(openSpy).toHaveBeenCalledWith(
         SAMPLE_RELEASE.releaseUrl,
@@ -766,6 +821,49 @@ describe("In-app release updates (store, controller, modal, rail, and Settings)"
         ).toBe(true);
         expect(useUpdateStore.getState().modalOpen).toBe(false);
       });
+    });
+
+    it("highlights Linux Secret Service guidance prominently on Linux and keeps other OSes collapsed", async () => {
+      const user = userEvent.setup();
+      useUpdateStore.setState({
+        appInfo: {
+          ...MAC_APP_INFO,
+          os: "linux",
+          arch: "x86_64",
+          platformKey: "linux-x86_64",
+          platformLabel: "Linux (x86_64)",
+        },
+        status: "update_available",
+        release: SAMPLE_RELEASE,
+        modalOpen: true,
+      });
+
+      renderWithQueryClient(<UpdateModal />);
+
+      const modal = await screen.findByTestId("update-available-modal");
+      const guidance = within(modal).getByTestId("unsigned-update-guidance");
+      expect(
+        within(guidance).getByTestId("update-guidance-linux"),
+      ).toHaveAttribute("data-primary", "true");
+      expect(guidance).toHaveTextContent(/Linux Secret Service/i);
+      expect(
+        within(guidance).queryByTestId("update-guidance-macos"),
+      ).not.toBeInTheDocument();
+      expect(
+        within(guidance).queryByTestId("update-guidance-windows"),
+      ).not.toBeInTheDocument();
+
+      await user.click(
+        within(guidance).getByRole("button", {
+          name: /Other operating systems/i,
+        }),
+      );
+      expect(
+        within(guidance).getByTestId("update-guidance-macos"),
+      ).toBeInTheDocument();
+      expect(
+        within(guidance).getByTestId("update-guidance-windows"),
+      ).toBeInTheDocument();
     });
 
     it("omits the unsigned guidance callout when release.isSigned is true", async () => {
@@ -1044,12 +1142,14 @@ describe("In-app release updates (store, controller, modal, rail, and Settings)"
       useUiStore.getState().openSettings("updates");
       renderWithQueryClient(<SettingsView />);
 
+      const updatesCard = await screen.findByTestId("settings-updates-card");
       expect(
-        await screen.findByTestId("settings-updates-card"),
+        within(updatesCard).getByRole("heading", { name: "Locker" }),
       ).toBeInTheDocument();
       expect(
         await screen.findByTestId("settings-app-version-badge"),
-      ).toHaveTextContent("Locker v0.1.0 · macOS (Apple Silicon)");
+      ).toHaveTextContent("v0.1.0 · macOS (Apple Silicon)");
+      expect(screen.getByTestId("settings-last-checked")).toBeInTheDocument();
 
       // Toggle automatic update checks off -> persists to vault settings
       const autoCheckSwitch = screen.getByRole("switch", {
@@ -1068,9 +1168,7 @@ describe("In-app release updates (store, controller, modal, rail, and Settings)"
       );
       expect(
         await screen.findByTestId("settings-update-up-to-date"),
-      ).toHaveTextContent(
-        "You're up to date — Locker v0.1.0 is the latest release.",
-      );
+      ).toHaveTextContent("Locker v0.1.0 is the latest release.");
 
       // 2. Manual check -> error surfaces Retry + Open GitHub Releases
       demoProvider.setDemoUpdateCheckResult({
@@ -1120,6 +1218,21 @@ describe("In-app release updates (store, controller, modal, rail, and Settings)"
         expect(demoProvider.vaultGetSettings().skippedUpdateVersion).toBeNull();
       });
 
+      const writeTextMock = vi.fn().mockResolvedValue(undefined);
+      Object.defineProperty(navigator, "clipboard", {
+        configurable: true,
+        value: { writeText: writeTextMock },
+      });
+
+      await user.click(
+        within(updateBanner).getByRole("button", {
+          name: "Copy SHA-256 checksum",
+        }),
+      );
+      expect(writeTextMock).toHaveBeenCalledWith(
+        SAMPLE_RELEASE.recommendedAsset?.sha256,
+      );
+
       await user.click(
         within(updateBanner).getByRole("button", {
           name: /View Update & Download/i,
@@ -1127,7 +1240,7 @@ describe("In-app release updates (store, controller, modal, rail, and Settings)"
       );
       expect(useUpdateStore.getState().modalOpen).toBe(true);
 
-      // About card quick external links
+      // About card quick external links + collapsed secondary OS disclosure
       const aboutCard = screen.getByTestId("settings-about-card");
       await user.click(
         within(aboutCard).getByRole("button", { name: /Security Policy/i }),
@@ -1137,6 +1250,20 @@ describe("In-app release updates (store, controller, modal, rail, and Settings)"
         "_blank",
         "noopener,noreferrer",
       );
+      expect(
+        within(aboutCard).getByTestId("update-guidance-macos"),
+      ).toHaveAttribute("data-primary", "true");
+      expect(
+        within(aboutCard).queryByTestId("update-guidance-windows"),
+      ).not.toBeInTheDocument();
+      await user.click(
+        within(aboutCard).getByRole("button", {
+          name: /Other operating systems/i,
+        }),
+      );
+      expect(
+        within(aboutCard).getByTestId("update-guidance-windows"),
+      ).toBeInTheDocument();
     });
 
     it("does not display a red error banner in Settings for a silent automatic check failure", async () => {
@@ -1229,7 +1356,7 @@ describe("In-app release updates (store, controller, modal, rail, and Settings)"
       );
 
       expect(
-        await screen.findByText("New features and fixes are ready to install."),
+        await screen.findByText("A new release is ready to install."),
       ).toBeInTheDocument();
 
       const updateBanner = await screen.findByTestId(

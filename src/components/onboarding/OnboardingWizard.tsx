@@ -5,7 +5,6 @@ import {
   ArrowRight,
   Check,
   FolderOpen,
-  Sparkles,
 } from "lucide-react";
 import { toast } from "sonner";
 import { ipc, normalizeIpcError, pickDirectory } from "../../lib/ipc";
@@ -27,7 +26,7 @@ import { cn } from "@/lib/utils";
 import { useSyncStore } from "../../stores/sync-store";
 import { useUiStore } from "../../stores/ui-store";
 import { LockerBrandMark } from "../launch";
-import { Button, Card, Input, Label, Switch } from "../ui";
+import { Button, Input, Label, Switch } from "../ui";
 import { VaultLayoutTree } from "../settings/VaultLayoutTree";
 import { CanvasAccountAuthForm } from "../accounts/CanvasAccountAuthForm";
 import { RemoteCoursePicker } from "../accounts/RemoteCoursePicker";
@@ -344,11 +343,11 @@ export function OnboardingWizard({
                 >
                   <LockerBrandMark className="size-full" />
                 </span>
-                <span className="text-[14px] font-semibold tracking-tight text-foreground">
+                <span className="text-[15px] font-semibold tracking-[-0.02em] text-foreground">
                   Locker
                 </span>
               </div>
-              <h1 className="text-[26px] leading-tight font-semibold tracking-[-0.025em] text-foreground text-balance lg:whitespace-nowrap">
+              <h1 className="text-[28px] leading-tight font-semibold tracking-[-0.028em] text-foreground text-balance lg:whitespace-nowrap">
                 Your academic archive, finally yours.
               </h1>
               <p className="text-[13.5px] text-secondary-foreground max-w-[30rem] leading-relaxed">
@@ -359,7 +358,7 @@ export function OnboardingWizard({
 
             <ol
               aria-label="Setup progress"
-              className="flex items-center gap-2 list-none m-0 p-0 shrink-0"
+              className="flex items-center gap-2.5 list-none m-0 p-0 shrink-0"
             >
               {steps.map((s, idx) => {
                 const active = step === s.num;
@@ -368,15 +367,15 @@ export function OnboardingWizard({
                   <li
                     key={s.num}
                     aria-current={active ? "step" : undefined}
-                    className="inline-flex items-center gap-2"
+                    className="inline-flex items-center gap-2.5"
                   >
                     {idx > 0 && (
                       <span
                         aria-hidden="true"
                         className={cn(
-                          "h-px w-5",
+                          "h-px w-4",
                           complete || active
-                            ? "bg-primary/40"
+                            ? "bg-primary/45"
                             : "bg-[var(--border-strong)]",
                         )}
                       />
@@ -393,9 +392,9 @@ export function OnboardingWizard({
                     >
                       <span
                         className={cn(
-                          "size-5.5 rounded-md inline-flex items-center justify-center text-xs font-semibold tabular-nums",
+                          "size-5 rounded-full inline-flex items-center justify-center text-xs font-semibold tabular-nums",
                           active
-                            ? "bg-primary text-primary-foreground shadow-2xs"
+                            ? "bg-primary text-primary-foreground"
                             : complete
                               ? "bg-accent text-accent-foreground"
                               : "bg-[var(--surface-sunken)] text-muted-foreground",
@@ -412,7 +411,7 @@ export function OnboardingWizard({
           </div>
 
           {/* Wizard surface */}
-          <Card className="p-6">
+          <div className="rounded-xl border border-border bg-card p-6 shadow-2xs">
             {step === 1 && (
               <div className="space-y-5">
                 <div>
@@ -469,12 +468,16 @@ export function OnboardingWizard({
                 </div>
 
                 {/* Presets + live tree */}
-                <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
                   <div className="lg:col-span-7 space-y-3">
                     <h3 className="text-xs font-semibold text-muted-foreground">
                       Folder organization
                     </h3>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <div
+                      role="group"
+                      aria-label="Folder organization preset"
+                      className="divide-y divide-border rounded-lg border border-border overflow-hidden"
+                    >
                       {LAYOUT_PRESETS.map((opt) => {
                         const selected = preset === opt.id;
                         return (
@@ -489,26 +492,33 @@ export function OnboardingWizard({
                             }}
                             aria-pressed={selected}
                             className={cn(
-                              "text-left p-3 rounded-lg border cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-ring/40",
+                              "w-full flex items-center justify-between gap-3 px-3.5 py-2.5 text-left cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/40",
                               TRANSITION_SURFACE,
                               selected
-                                ? "border-primary/45 bg-accent/60 shadow-[0_0_0_1px_color-mix(in_oklch,var(--primary)_18%,transparent)]"
-                                : "border-border bg-card hover:border-[var(--border-strong)] hover:bg-[var(--surface-hover)]",
+                                ? "bg-accent/55"
+                                : "bg-card hover:bg-[var(--surface-hover)]",
                             )}
                           >
-                            <div className="flex items-center justify-between gap-2">
-                              <span className="text-[13.5px] font-semibold tracking-[-0.01em] text-foreground">
+                            <div className="min-w-0">
+                              <span className="block text-[13.5px] font-semibold tracking-[-0.01em] text-foreground">
                                 {opt.title}
                               </span>
-                              {selected && (
-                                <span className="size-4 rounded-full bg-primary text-primary-foreground inline-flex items-center justify-center shrink-0">
-                                  <Check className="size-2.5" />
-                                </span>
-                              )}
+                              <span className="block text-xs text-muted-foreground mt-0.5 leading-relaxed">
+                                {opt.subtitle}
+                              </span>
                             </div>
-                            <p className="text-xs text-muted-foreground mt-1 leading-relaxed">
-                              {opt.subtitle}
-                            </p>
+                            <span
+                              aria-hidden="true"
+                              className={cn(
+                                "size-4 rounded-full inline-flex items-center justify-center shrink-0 border",
+                                TRANSITION_SURFACE,
+                                selected
+                                  ? "border-primary bg-primary text-primary-foreground"
+                                  : "border-[var(--border-strong)] bg-transparent text-transparent",
+                              )}
+                            >
+                              <Check className="size-2.5 stroke-[2.75]" />
+                            </span>
                           </button>
                         );
                       })}
@@ -548,13 +558,12 @@ export function OnboardingWizard({
                             {customTemplateError}
                           </p>
                         )}
-                        <div className="flex flex-wrap gap-1.5">
+                        <div className="flex flex-wrap items-center gap-1.5">
                           {TEMPLATE_TOKENS.map((tok) => (
-                            <Button
+                            <button
                               key={tok}
-                              variant="outline"
-                              size="xs"
-                              className="font-mono"
+                              type="button"
+                              className="h-6 px-2 rounded-md bg-[var(--surface-sunken)] border border-border/70 font-mono text-xs text-secondary-foreground hover:text-foreground hover:border-[var(--border-strong)] transition-[background-color,border-color,color] duration-[var(--duration-fast)] cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
                               onClick={() =>
                                 setCustomTemplate((prev) =>
                                   prev.endsWith("/") || !prev
@@ -564,7 +573,7 @@ export function OnboardingWizard({
                               }
                             >
                               {tok}
-                            </Button>
+                            </button>
                           ))}
                         </div>
                       </div>
@@ -608,7 +617,6 @@ export function OnboardingWizard({
                     onClick={handleExploreDemo}
                     disabled={demoBusy || step1Invalid}
                   >
-                    <Sparkles className="size-3.5" />
                     {demoBusy ? "Loading Demo Vault…" : "Explore Demo Vault"}
                   </Button>
                   <Button
@@ -662,7 +670,6 @@ export function OnboardingWizard({
                         onClick={handleExploreDemo}
                         disabled={demoBusy}
                       >
-                        <Sparkles className="size-3.5" />
                         {demoBusy
                           ? "Loading Demo Vault…"
                           : "Explore Demo Vault"}
@@ -705,7 +712,7 @@ export function OnboardingWizard({
                 />
 
                 {/* Linked reading options */}
-                <div className="rounded-lg bg-[var(--surface-sunken)] p-4 space-y-3">
+                <div className="border-t border-border pt-4 space-y-2.5">
                   <h3 className="text-xs font-semibold text-muted-foreground">
                     Linked readings
                   </h3>
@@ -768,7 +775,7 @@ export function OnboardingWizard({
                 </div>
               </div>
             )}
-          </Card>
+          </div>
         </div>
       </div>
     </div>

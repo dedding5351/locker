@@ -1,20 +1,8 @@
 import { useEffect, useRef, useState } from "react";
-import {
-  Check,
-  ChevronDown,
-  ChevronRight,
-  Copy,
-  KeyRound,
-  ShieldCheck,
-} from "lucide-react";
+import { Check, ChevronDown, ChevronRight, Copy } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { detectHostPlatform, type HostPlatform } from "../../lib/platform";
-import {
-  Badge,
-  Collapsible,
-  CollapsibleContent,
-  CollapsibleTrigger,
-} from "../ui";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "../ui";
 
 const MACOS_GATEKEEPER_CMD = "xattr -cr /Applications/Locker.app";
 const MACOS_KEYCHAIN_SERVICE = "io.github.dedding5351.locker";
@@ -85,40 +73,32 @@ export function UnsignedUpdateGuidance({
             data-in-app-updater="true"
             className="space-y-1.5"
           >
-            <div className="flex items-center gap-2">
-              <span className="text-xs font-semibold text-foreground">
-                macOS
-              </span>
-              {isPrimary && (
-                <Badge variant="outline" className="text-[11px] py-0 px-1.5">
-                  This Mac
-                </Badge>
-              )}
-            </div>
-            <ul className="space-y-1.5 text-xs text-secondary-foreground leading-relaxed list-disc pl-4 m-0">
+            <p className="text-ui-compact font-semibold text-foreground">
+              macOS
+            </p>
+            <ol className="list-decimal pl-4 space-y-1.5 text-ui-compact text-secondary-foreground leading-relaxed m-0">
               <li>
                 <span className="font-medium text-foreground">
-                  No Gatekeeper warnings:
+                  No Gatekeeper warnings.
                 </span>{" "}
                 Locker downloads, verifies the update signature, and installs
-                the update directly — no manual macOS security steps are needed.
+                directly.
               </li>
               <li>
                 <span className="font-medium text-foreground">
-                  One-time macOS Keychain prompt:
+                  Keychain prompt after restart.
                 </span>{" "}
-                After Locker restarts, macOS Keychain may ask once to allow
-                access to your saved logins (
-                <code className="font-mono text-[11.5px] text-foreground">
+                If macOS Keychain asks to access{" "}
+                <code className="font-mono text-foreground">
                   {MACOS_KEYCHAIN_SERVICE}
                 </code>
-                ). Just click{" "}
+                , click{" "}
                 <strong className="font-semibold text-foreground">
                   Always Allow
-                </strong>{" "}
-                — your vault and archived courses remain untouched.
+                </strong>
+                .
               </li>
-            </ul>
+            </ol>
           </div>
         );
       }
@@ -130,65 +110,33 @@ export function UnsignedUpdateGuidance({
           data-primary={isPrimary ? "true" : undefined}
           className="space-y-1.5"
         >
-          <div className="flex items-center gap-2">
-            <span className="text-xs font-semibold text-foreground">macOS</span>
-            {isPrimary && (
-              <Badge variant="outline" className="text-[11px] py-0 px-1.5">
-                This Mac
-              </Badge>
-            )}
-          </div>
-          <ul className="space-y-1.5 text-xs text-secondary-foreground leading-relaxed list-disc pl-4 m-0">
+          <p className="text-ui-compact font-semibold text-foreground">macOS</p>
+          <ol className="list-decimal pl-4 space-y-2 text-ui-compact text-secondary-foreground leading-relaxed m-0">
             <li>
-              Drag the new{" "}
-              <code className="font-mono text-[11.5px] text-foreground">
-                Locker.app
-              </code>{" "}
+              Drag <code className="font-mono text-foreground">Locker.app</code>{" "}
               into{" "}
-              <code className="font-mono text-[11.5px] text-foreground">
-                /Applications
-              </code>{" "}
+              <code className="font-mono text-foreground">/Applications</code>{" "}
               to replace the previous build.
             </li>
             <li>
-              <span className="font-medium text-foreground">
-                Gatekeeper (unsigned build):
-              </span>{" "}
-              Double-click Locker in Applications. When macOS shows{" "}
-              <strong className="font-semibold text-foreground">
-                “Locker” Not Opened
-              </strong>
-              , click{" "}
-              <strong className="font-semibold text-foreground">Done</strong>{" "}
-              (not <em>Move to Trash</em>), then open{" "}
+              If macOS blocks the unsigned app, open{" "}
               <strong className="font-semibold text-foreground">
                 System Settings → Privacy &amp; Security
-              </strong>
-              , scroll to{" "}
-              <strong className="font-semibold text-foreground">
-                Security
-              </strong>
-              , and click{" "}
+              </strong>{" "}
+              and click{" "}
               <strong className="font-semibold text-foreground">
                 Open Anyway
-              </strong>{" "}
-              (confirm{" "}
-              <strong className="font-semibold text-foreground">
-                Open Anyway
-              </strong>{" "}
-              in the follow-up dialog).
-              <span className="block mt-1 text-muted-foreground">
-                Optional Terminal shortcut:
-              </span>
-              <div className="mt-1 flex items-center gap-1.5 max-w-full">
-                <code className="flex-1 min-w-0 truncate rounded-md border border-border bg-card px-2 py-1 font-mono text-[11.5px] text-foreground">
+              </strong>
+              , or clear quarantine in Terminal:
+              <div className="mt-1.5 flex items-center gap-2 rounded-md bg-[var(--surface-sunken)] px-2.5 py-1.5 max-w-full">
+                <code className="flex-1 min-w-0 truncate font-mono text-ui-compact text-foreground">
                   {MACOS_GATEKEEPER_CMD}
                 </code>
                 <button
                   type="button"
                   onClick={() => void handleCopyGatekeeperCmd()}
                   aria-label="Copy Gatekeeper command"
-                  className="inline-flex h-6.5 items-center gap-1 rounded-md border border-border bg-card px-2 text-[11px] font-medium text-muted-foreground hover:text-foreground hover:bg-[var(--surface-hover)] transition-colors duration-[var(--duration-fast)] cursor-pointer shrink-0"
+                  className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-ui-compact font-medium text-muted-foreground hover:text-foreground hover:bg-[var(--surface-hover)] transition-colors duration-[var(--duration-fast)] cursor-pointer shrink-0"
                 >
                   {copiedCmd ? (
                     <>
@@ -208,22 +156,17 @@ export function UnsignedUpdateGuidance({
               </div>
             </li>
             <li>
-              <span className="font-medium text-foreground">
-                One-time macOS Keychain prompt:
-              </span>{" "}
-              Until releases are signed with an Apple Developer ID, replacing
-              the app changes its local binary signature for{" "}
-              <code className="font-mono text-[11.5px] text-foreground">
+              When macOS Keychain asks to access{" "}
+              <code className="font-mono text-foreground">
                 {MACOS_KEYCHAIN_SERVICE}
               </code>
-              . macOS Keychain will ask once to allow access to your saved
-              credentials — click{" "}
+              , click{" "}
               <strong className="font-semibold text-foreground">
                 Always Allow
               </strong>
               .
             </li>
-          </ul>
+          </ol>
         </div>
       );
     }
@@ -234,46 +177,37 @@ export function UnsignedUpdateGuidance({
           key="windows"
           data-testid="update-guidance-windows"
           data-primary={isPrimary ? "true" : undefined}
-          className="space-y-1"
+          className="space-y-1.5"
         >
-          <div className="flex items-center gap-2">
-            <span className="text-xs font-semibold text-foreground">
-              Windows
-            </span>
-            {isPrimary && (
-              <Badge variant="outline" className="text-[11px] py-0 px-1.5">
-                This PC
-              </Badge>
-            )}
-          </div>
-          <p className="text-xs text-secondary-foreground leading-relaxed">
-            {inAppUpdaterAvailable ? (
-              <>
-                Locker verifies and installs the Windows update directly in
-                place — your vault and saved credentials stay intact.
-              </>
-            ) : (
-              <>
+          <p className="text-ui-compact font-semibold text-foreground">
+            Windows
+          </p>
+          {inAppUpdaterAvailable ? (
+            <p className="text-ui-compact text-secondary-foreground leading-relaxed">
+              Locker verifies and installs the Windows update in place while
+              keeping your vault and saved credentials intact.
+            </p>
+          ) : (
+            <ol className="list-decimal pl-4 space-y-1.5 text-ui-compact text-secondary-foreground leading-relaxed m-0">
+              <li>
                 Run the downloaded{" "}
-                <code className="font-mono text-[11.5px] text-foreground">
-                  .exe
-                </code>{" "}
-                or{" "}
-                <code className="font-mono text-[11.5px] text-foreground">
-                  .msi
-                </code>{" "}
-                installer to upgrade in place. If{" "}
+                <code className="font-mono text-foreground">.exe</code> or{" "}
+                <code className="font-mono text-foreground">.msi</code>{" "}
+                installer to upgrade in place.
+              </li>
+              <li>
+                If{" "}
                 <span className="font-medium text-foreground">
                   Windows Defender SmartScreen
                 </span>{" "}
-                appears on an unsigned build, choose{" "}
+                appears on an unsigned build, select{" "}
                 <strong className="font-semibold text-foreground">
                   More info → Run anyway
                 </strong>
                 .
-              </>
-            )}
-          </p>
+              </li>
+            </ol>
+          )}
         </div>
       );
     }
@@ -283,44 +217,34 @@ export function UnsignedUpdateGuidance({
         key="linux"
         data-testid="update-guidance-linux"
         data-primary={isPrimary ? "true" : undefined}
-        className="space-y-1"
+        className="space-y-1.5"
       >
-        <div className="flex items-center gap-2">
-          <span className="text-xs font-semibold text-foreground">Linux</span>
-          {isPrimary && (
-            <Badge variant="outline" className="text-[11px] py-0 px-1.5">
-              This device
-            </Badge>
-          )}
-        </div>
-        <p className="text-xs text-secondary-foreground leading-relaxed">
-          {inAppUpdaterAvailable ? (
-            <>
-              Locker verifies and updates your AppImage directly in place. Saved
-              tokens stay stored in your{" "}
-              <span className="font-medium text-foreground">
+        <p className="text-ui-compact font-semibold text-foreground">Linux</p>
+        {inAppUpdaterAvailable ? (
+          <p className="text-ui-compact text-secondary-foreground leading-relaxed">
+            Locker verifies and updates your AppImage in place. Saved tokens
+            remain in your{" "}
+            <strong className="font-semibold text-foreground">
+              Linux Secret Service
+            </strong>{" "}
+            keyring.
+          </p>
+        ) : (
+          <ol className="list-decimal pl-4 space-y-1.5 text-ui-compact text-secondary-foreground leading-relaxed m-0">
+            <li>
+              Replace your AppImage or upgrade the{" "}
+              <code className="font-mono text-foreground">.deb</code> /{" "}
+              <code className="font-mono text-foreground">.rpm</code> package.
+            </li>
+            <li>
+              Saved tokens remain in your{" "}
+              <strong className="font-semibold text-foreground">
                 Linux Secret Service
-              </span>{" "}
+              </strong>{" "}
               keyring.
-            </>
-          ) : (
-            <>
-              Replace your AppImage (or upgrade the{" "}
-              <code className="font-mono text-[11.5px] text-foreground">
-                .deb
-              </code>{" "}
-              /{" "}
-              <code className="font-mono text-[11.5px] text-foreground">
-                .rpm
-              </code>{" "}
-              package). Saved tokens stay stored in your{" "}
-              <span className="font-medium text-foreground">
-                Linux Secret Service
-              </span>{" "}
-              keyring.
-            </>
-          )}
-        </p>
+            </li>
+          </ol>
+        )}
       </div>
     );
   }
@@ -328,96 +252,54 @@ export function UnsignedUpdateGuidance({
   return (
     <div
       data-testid="unsigned-update-guidance"
-      className={cn(
-        "rounded-lg border p-3.5 space-y-2.5",
-        inAppUpdaterAvailable
-          ? "border-[var(--status-info-border)] bg-[var(--status-info-bg)]/45"
-          : "border-[var(--status-warning-border)] bg-[var(--status-warning-bg)]/55",
-        className,
-      )}
+      className={cn("space-y-3", className)}
     >
-      <div className="flex items-start gap-2.5">
-        <ShieldCheck
+      <div className="space-y-0.5">
+        <h3
           className={cn(
-            "size-4 shrink-0 mt-0.5",
-            inAppUpdaterAvailable
-              ? "text-[var(--status-info)]"
-              : "text-[var(--status-warning)]",
+            "font-semibold text-foreground",
+            compact ? "text-ui-compact" : "text-ui-body",
           )}
-          aria-hidden="true"
-        />
-        <div className="min-w-0 flex-1 space-y-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <p className="text-xs font-semibold text-foreground">
-              {inAppUpdaterAvailable
-                ? "Your local vault stays untouched · Verified in-app update"
-                : "Your local vault stays untouched · Unsigned release notes"}
-            </p>
-          </div>
-          <p className="text-xs text-secondary-foreground leading-relaxed">
-            Updating only replaces the Locker app binary — your vault folder,
-            SQLite index, and archived Markdown/PDF files are never modified or
-            deleted.
-          </p>
-        </div>
+        >
+          {inAppUpdaterAvailable
+            ? "Verified update & saved logins"
+            : "Installing unsigned builds"}
+        </h3>
+        <p className="text-ui-compact text-muted-foreground leading-relaxed max-w-[65ch]">
+          Updating replaces only the Locker app binary. Your local vault folder,
+          SQLite index, and archived files stay untouched.
+        </p>
       </div>
 
-      <div
-        className={cn(
-          "border-t pt-2.5 space-y-2.5 pl-0.5",
-          inAppUpdaterAvailable
-            ? "border-[var(--status-info-border)]/70"
-            : "border-[var(--status-warning-border)]/70",
-        )}
-      >
+      <div className="space-y-2.5">
         {renderPlatformTip(primaryOs, true)}
 
-        {!compact ? (
-          <div
-            className={cn(
-              "border-t pt-2 space-y-2",
-              inAppUpdaterAvailable
-                ? "border-[var(--status-info-border)]/50"
-                : "border-[var(--status-warning-border)]/50",
-            )}
-          >
+        <Collapsible
+          open={showOtherPlatforms}
+          onOpenChange={setShowOtherPlatforms}
+        >
+          <CollapsibleTrigger asChild>
+            <button
+              type="button"
+              className="inline-flex items-center gap-1 text-ui-compact font-medium text-muted-foreground hover:text-foreground transition-colors duration-[var(--duration-fast)] cursor-pointer"
+            >
+              {showOtherPlatforms ? (
+                <ChevronDown className="size-3.5 shrink-0" aria-hidden="true" />
+              ) : (
+                <ChevronRight
+                  className="size-3.5 shrink-0"
+                  aria-hidden="true"
+                />
+              )}
+              <span>Other operating systems</span>
+            </button>
+          </CollapsibleTrigger>
+          <CollapsibleContent className="mt-2.5 border-t border-border pt-2.5 space-y-3">
             {secondaryPlatforms.map((platform) =>
               renderPlatformTip(platform, false),
             )}
-          </div>
-        ) : (
-          <Collapsible
-            open={showOtherPlatforms}
-            onOpenChange={setShowOtherPlatforms}
-          >
-            <CollapsibleTrigger asChild>
-              <button
-                type="button"
-                className="inline-flex items-center gap-1 text-xs font-medium text-muted-foreground hover:text-foreground transition-colors duration-[var(--duration-fast)] cursor-pointer"
-              >
-                {showOtherPlatforms ? (
-                  <ChevronDown className="size-3.5" aria-hidden="true" />
-                ) : (
-                  <ChevronRight className="size-3.5" aria-hidden="true" />
-                )}
-                <KeyRound className="size-3" aria-hidden="true" />
-                Notes for other operating systems
-              </button>
-            </CollapsibleTrigger>
-            <CollapsibleContent
-              className={cn(
-                "pt-2 space-y-2.5 border-t mt-2",
-                inAppUpdaterAvailable
-                  ? "border-[var(--status-info-border)]/50"
-                  : "border-[var(--status-warning-border)]/50",
-              )}
-            >
-              {secondaryPlatforms.map((platform) =>
-                renderPlatformTip(platform, false),
-              )}
-            </CollapsibleContent>
-          </Collapsible>
-        )}
+          </CollapsibleContent>
+        </Collapsible>
       </div>
     </div>
   );

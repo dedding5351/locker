@@ -34,7 +34,7 @@ import {
   type SearchKindPreset,
 } from "../../stores/ui-store";
 import {
-  Badge,
+  Button,
   CommandDialog,
   CommandGroup,
   CommandInput,
@@ -578,19 +578,20 @@ export function CommandPalette() {
         />
 
         {/* Compact Filter Bar */}
-        <div className="px-3.5 py-2 border-b border-border bg-[var(--surface-sunken)] space-y-2">
+        <div className="px-3.5 py-2 border-b border-border bg-[var(--surface-sunken)]/70 space-y-2">
           <FilterPills
             ariaLabel="Search kind filter"
             options={KIND_FILTERS.map((f) => ({ id: f.id, label: f.label }))}
             value={kindPreset}
             onChange={setKindPreset}
+            className="gap-0.5"
           />
 
           <div className="flex flex-wrap items-center gap-2">
             <Select value={effectiveTermFilter} onValueChange={setTermName}>
               <SelectTrigger
                 aria-label="Search term filter"
-                className="h-7 text-xs w-[130px]"
+                className="h-7 text-xs w-[132px] bg-card/80 shadow-none"
               >
                 <SelectValue placeholder="All Terms" />
               </SelectTrigger>
@@ -607,7 +608,7 @@ export function CommandPalette() {
             <Select value={courseId} onValueChange={setCourseId}>
               <SelectTrigger
                 aria-label="Search course filter"
-                className="h-7 text-xs w-[170px]"
+                className="h-7 text-xs w-[176px] bg-card/80 shadow-none"
               >
                 <SelectValue placeholder="All Courses" />
               </SelectTrigger>
@@ -623,6 +624,24 @@ export function CommandPalette() {
                 })}
               </SelectContent>
             </Select>
+
+            {(courseId !== "all" ||
+              termName !== "all" ||
+              kindPreset !== "all") && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="xs"
+                onClick={() => {
+                  setKindPreset("all");
+                  setTermName("all");
+                  setCourseId("all");
+                }}
+                className="h-6 px-2 text-xs text-muted-foreground hover:text-foreground"
+              >
+                Reset
+              </Button>
+            )}
 
             {response && debouncedQuery.trim() && (
               <span
@@ -706,42 +725,44 @@ export function CommandPalette() {
                   key={group.kind}
                   heading={GROUP_LABELS[group.kind]}
                 >
-                  {group.items.map(({ hit, value }) => (
-                    <CommandItem
-                      key={value}
-                      value={value}
-                      onSelect={() => handleSelectHit(hit)}
-                    >
-                      <span className="mt-0.5 shrink-0">
-                        {kindIcon(hit.entityKind)}
-                      </span>
-                      <div className="min-w-0 flex-1 space-y-0.5">
-                        <div className="flex items-center justify-between gap-2 min-w-0">
-                          <span className="text-[13px] font-medium text-foreground truncate min-w-0">
-                            {hit.title}
-                          </span>
-                          <Badge
-                            variant="outline"
-                            className="shrink-0 max-w-[45%] overflow-hidden"
-                          >
-                            <span className="truncate">
-                              {(() => {
-                                const course = courseById.get(hit.courseId);
-                                if (!course) return hit.courseLabel;
-                                const termLabel = formatCourseTerm(
-                                  course,
-                                  termDisplayStyle,
-                                  dateLookup(course),
-                                );
-                                return `${termLabel} · ${formatCourseDisplay(course).shortCode}`;
-                              })()}
+                  {group.items.map(({ hit, value }) => {
+                    const course = courseById.get(hit.courseId);
+                    const kindLabel = kindLabelForHit(hit);
+                    const rightMeta = course
+                      ? `${formatCourseDisplay(course).shortCode} · ${kindLabel}`
+                      : hit.courseLabel
+                        ? `${hit.courseLabel} · ${kindLabel}`
+                        : kindLabel;
+                    return (
+                      <CommandItem
+                        key={value}
+                        value={value}
+                        onSelect={() => handleSelectHit(hit)}
+                      >
+                        <span className="mt-0.5 shrink-0">
+                          {kindIcon(hit.entityKind)}
+                        </span>
+                        <div className="min-w-0 flex-1 space-y-0.5">
+                          <div className="flex items-baseline justify-between gap-3 min-w-0">
+                            <span className="text-[13.5px] font-medium text-foreground truncate min-w-0">
+                              {hit.title}
                             </span>
-                          </Badge>
+                            <span
+                              title={
+                                course
+                                  ? `${formatCourseTerm(course, termDisplayStyle, dateLookup(course))} · ${formatCourseDisplay(course).shortCode} · ${kindLabel}`
+                                  : rightMeta
+                              }
+                              className="shrink-0 max-w-[44%] truncate text-xs text-muted-foreground tabular-nums"
+                            >
+                              {rightMeta}
+                            </span>
+                          </div>
+                          <SafeHighlightSnippet snippet={hit.snippet} />
                         </div>
-                        <SafeHighlightSnippet snippet={hit.snippet} />
-                      </div>
-                    </CommandItem>
-                  ))}
+                      </CommandItem>
+                    );
+                  })}
                 </CommandGroup>
               ))}
               {visibleQuickActions.length > 0 && (

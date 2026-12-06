@@ -9,21 +9,24 @@ import { useUiStore } from "../stores/ui-store";
 import {
   SyncDrawer,
   SyncView,
+  formatWarningStageLabel,
   isInformationalSyncNote,
   partitionSyncWarnings,
 } from "../components/sync/SyncDrawer";
+import { DiscoveredCoursesStrip } from "../components/sync/DiscoveredCoursesStrip";
+import { SessionExpiredModal } from "../components/sync/SessionExpiredModal";
 import { AppShell } from "../components/layout/AppShell";
 import { TooltipProvider } from "../components/ui/tooltip";
 import { createTestQueryClient, renderWithQueryClient } from "./test-utils";
 
-describe("Sync Center UI & metadata resolution", () => {
+describe("Sync Center UI, drawer differentiation, triage & retry flows", () => {
   beforeEach(() => {
     demoProvider.reset({ seeded: true });
     useSyncStore.getState().reset();
     useUiStore.getState().reset();
   });
 
-  it("resolves placeholder COURSE-<id> labels from cached remote courses and displays active sync progress cleanly", async () => {
+  it("resolves placeholder COURSE-<id> labels, renders hairline summary metrics, and reserves badges for active/failed states", async () => {
     const queryClient = createTestQueryClient();
     queryClient.setQueryData(
       ["remote-courses", "westbridge"],
@@ -160,6 +163,11 @@ describe("Sync Center UI & metadata resolution", () => {
     expect(within(drawer).getByText("1 of 4 courses")).toBeInTheDocument();
     expect(within(drawer).getByText("25%")).toBeInTheDocument();
 
+    // Narrow 460px drawer omits the full-page per-course scope matrix card
+    expect(
+      within(drawer).queryByTestId("sync-course-scope-card"),
+    ).not.toBeInTheDocument();
+
     // Resolved real names from cached remote-courses replace COURSE-34403 and COURSE-95614
     expect(within(drawer).getByText("Graduate Algorithms")).toBeInTheDocument();
     expect(within(drawer).getByText("CS-5510")).toBeInTheDocument();
@@ -173,14 +181,21 @@ describe("Sync Center UI & metadata resolution", () => {
     expect(within(drawer).getByText("Course #88801")).toBeInTheDocument();
     expect(within(drawer).queryByText("COURSE-88801")).not.toBeInTheDocument();
 
-    // Unified container-adaptive metric strip renders cleanly
+    // Compact hairline summary strip (Synced, Updated, Failed, Next run)
     const metricsGrid = within(drawer).getByTestId("sync-metrics-grid");
-    expect(within(metricsGrid).getByText("Files & PDFs")).toBeInTheDocument();
-    expect(within(metricsGrid).getByText("8")).toBeInTheDocument();
-    expect(within(metricsGrid).getByText("2")).toBeInTheDocument();
-    expect(within(metricsGrid).getByText("5")).toBeInTheDocument();
+    expect(within(metricsGrid).getByText("Synced")).toBeInTheDocument();
+    expect(within(metricsGrid).getByText("1 / 4")).toBeInTheDocument();
+    expect(within(metricsGrid).getByText("Updated")).toBeInTheDocument();
+    expect(within(metricsGrid).getByText("15")).toBeInTheDocument();
+    expect(within(metricsGrid).getByText("Failed")).toBeInTheDocument();
+    expect(within(metricsGrid).getByText("Next run")).toBeInTheDocument();
 
-    // Multi-account badge renders cleanly once auth-accounts query settles (demo-univ + westbridge)
+    // Only the actively syncing row renders a semantic <Badge>; routine synced/pending rows use quiet text
+    const badgesInDrawer = drawer.querySelectorAll('[data-slot="badge"]');
+    expect(badgesInDrawer).toHaveLength(1);
+    expect(badgesInDrawer[0]).toHaveTextContent("Syncing");
+
+    // Multi-account institution metadata renders once auth-accounts query settles (demo-univ + westbridge)
     expect(
       (await within(drawer).findAllByTestId("sync-institution-badge")).length,
     ).toBe(4);
@@ -204,9 +219,15 @@ describe("Sync Center UI & metadata resolution", () => {
     expect(
       within(main).getByRole("heading", { name: "Sync Center" }),
     ).toBeInTheDocument();
+    expect(
+      await within(main).findByTestId("sync-course-scope-card"),
+    ).toBeInTheDocument();
   });
 
-  it("hides empty 0/0 telemetry strip when idle and shows ready course count", async () => {
+  it("hides empty 0/0 telemetry strip when idle, shows ready course count, and triggers sync via sync-now-button", async () => {
+    const user = userEvent.setup();
+    const smartSpy = vi.spyOn(ipc, "syncStartSmart");
+
     renderWithQueryClient(<SyncView />);
     expect(await screen.findByText("Ready to sync")).toBeInTheDocument();
     expect(
@@ -215,6 +236,18 @@ describe("Sync Center UI & metadata resolution", () => {
       ),
     ).toBeInTheDocument();
     expect(screen.queryByTestId("sync-metrics-grid")).not.toBeInTheDocument();
+    expect(screen.getByTestId("sync-auto-schedule-row")).toBeInTheDocument();
+
+    // Routine resting course rows render with relative timestamps/counts and zero status <Badge> pills
+    expect(await screen.findByText("Intro to Systems")).toBeInTheDocument();
+    expect(document.querySelectorAll('[data-slot="badge"]')).toHaveLength(0);
+
+    // Inline Sync now action triggers smart sync
+    await user.click(screen.getByTestId("sync-now-button"));
+    await waitFor(() => {
+      expect(smartSpy).toHaveBeenCalledWith("active", false);
+    });
+    smartSpy.mockRestore();
   });
 
   it("hides sync notes banner and sidebar badge after a clean completed sync with non-fatal notes", async () => {
@@ -223,8 +256,11 @@ describe("Sync Center UI & metadata resolution", () => {
         ...useSyncStore.getState().snapshot,
         runId: "run-clean-1",
         status: "completed",
-        coursesTotal: 1,
-        coursesDone: 1,
+        coursesTotal: 2,
+        coursesDone: 2,
+        filesDownloaded: 6,
+        articlesArchived: 1,
+        bookmarksSaved: 1,
         warnings: [
           {
             runId: "run-clean-1",
@@ -247,9 +283,9 @@ describe("Sync Center UI & metadata resolution", () => {
       name: /Sync Center/i,
     });
     expect(within(syncNavButton).queryByText("1")).not.toBeInTheDocument();
-    expect(
-      screen.queryByText(/Sync notes and warnings/i),
-    ).not.toBeInTheDocument();
+    expect(screen.queryByTestId("sync-warnings-card")).not.toBeInTheDocument();
+    expect(await screen.findByText("Archive up to date")).toBeInTheDocument();
+    expect(screen.getByText("100%")).toBeInTheDocument();
   });
 
   it("clears sidebar warning badge upon viewing Sync Center and allows dismissing partial-run warnings", async () => {
@@ -287,15 +323,133 @@ describe("Sync Center UI & metadata resolution", () => {
     // Navigating to Sync Center acknowledges the warning and clears the sidebar badge
     await user.click(syncNavButton);
     expect(within(syncNavButton).queryByText("1")).not.toBeInTheDocument();
-    expect(screen.getByText("Sync notes and warnings (1)")).toBeInTheDocument();
+
+    const warningsCard = await screen.findByTestId("sync-warnings-card");
+    expect(
+      within(warningsCard).getByText(/Needs attention \(1\)/i),
+    ).toBeInTheDocument();
+    expect(within(warningsCard).getByText("files · 500")).toBeInTheDocument();
 
     // Clicking Dismiss clears the warning card from Sync Center
     await user.click(
-      screen.getByRole("button", { name: "Dismiss sync warnings" }),
+      within(warningsCard).getByRole("button", {
+        name: "Dismiss sync warnings",
+      }),
+    );
+    expect(screen.queryByTestId("sync-warnings-card")).not.toBeInTheDocument();
+  });
+
+  it("retries failed courses selectively via sync-retry-failed-button and handles run-level failures", async () => {
+    const user = userEvent.setup();
+    const startSpy = vi
+      .spyOn(ipc, "syncStart")
+      .mockResolvedValue({ runId: "run-retry-1" });
+
+    useSyncStore.setState({
+      snapshot: {
+        ...useSyncStore.getState().snapshot,
+        runId: "run-fail-1",
+        status: "failed",
+        coursesTotal: 2,
+        coursesDone: 1,
+        filesDownloaded: 3,
+        courses: [
+          {
+            courseId: 101,
+            institutionId: "demo-univ",
+            institutionName: "Pacific Tech (Demo)",
+            courseCode: "CS 101",
+            courseName: "Intro to Systems",
+            syncStatus: "synced",
+            stage: "done",
+            message: "Synced cleanly",
+            filesDownloaded: 3,
+            articlesArchived: 0,
+            bookmarksSaved: 0,
+            warnings: [],
+          },
+          {
+            courseId: 204,
+            institutionId: "demo-univ",
+            institutionName: "Pacific Tech (Demo)",
+            courseCode: "PHIL 204",
+            courseName: "Epistemology & Ethics",
+            syncStatus: "error",
+            stage: "downloads",
+            message: "Network timeout while downloading packet.pdf",
+            filesDownloaded: 0,
+            articlesArchived: 0,
+            bookmarksSaved: 0,
+            warnings: ["Failed to download packet.pdf (504)"],
+          },
+        ],
+        warnings: [
+          {
+            runId: "run-fail-1",
+            accountId: "demo-univ",
+            courseId: 204,
+            stage: "downloads",
+            message: "Failed to download packet.pdf (504)",
+          },
+        ],
+      },
+    });
+
+    renderWithQueryClient(<SyncView />);
+
+    expect(await screen.findByText("Sync interrupted")).toBeInTheDocument();
+    const metricsGrid = screen.getByTestId("sync-metrics-grid");
+    expect(within(metricsGrid).getByText("Failed")).toBeInTheDocument();
+    expect(within(metricsGrid).getByText("1")).toBeInTheDocument();
+
+    // Only the failed course row shows a semantic Failed badge
+    const badges = document.querySelectorAll('[data-slot="badge"]');
+    expect(badges).toHaveLength(1);
+    expect(badges[0]).toHaveTextContent("Failed");
+
+    const retryBtn = screen.getByTestId("sync-retry-failed-button");
+    await user.click(retryBtn);
+
+    await waitFor(() => {
+      expect(startSpy).toHaveBeenCalledWith([204]);
+    });
+
+    startSpy.mockRestore();
+  });
+
+  it("filters courses by institution in multi-account setups and renders sync-institution-empty when an institution has zero synced courses", async () => {
+    const user = userEvent.setup();
+    demoProvider.authConnectPat("canvas.extension.edu", "pat_ext_999");
+
+    renderWithQueryClient(<SyncView />);
+
+    // Wait for both accounts to populate the institution filter group
+    const filterGroup = await screen.findByRole("group", {
+      name: "Filter by institution",
+    });
+    expect(within(filterGroup).getByText("All")).toBeInTheDocument();
+
+    // Pacific Tech has 3 courses; newly connected canvas.extension.edu has 0 synced courses
+    const extFilterBtn = within(filterGroup).getByRole("button", {
+      name: /canvas\.extension\.edu/i,
+    });
+    await user.click(extFilterBtn);
+
+    const emptyState = await screen.findByTestId("sync-institution-empty");
+    expect(
+      within(emptyState).getByText(
+        /No courses synced for canvas\.extension\.edu yet/i,
+      ),
+    ).toBeInTheDocument();
+
+    // Clicking Show all restores the full course ledger
+    await user.click(
+      within(emptyState).getByRole("button", { name: /Show all/i }),
     );
     expect(
-      screen.queryByText(/Sync notes and warnings/i),
+      screen.queryByTestId("sync-institution-empty"),
     ).not.toBeInTheDocument();
+    expect(screen.getByText("Intro to Systems")).toBeInTheDocument();
   });
 
   it("renders connected External Platforms deck, live external sync progress banner with Cancel button, and Left Rail activity pill", async () => {
@@ -402,7 +556,7 @@ describe("Sync Center UI & metadata resolution", () => {
     cancelSpy.mockRestore();
   });
 
-  it("classifies informational fallback notes separately from actionable sync warnings", () => {
+  it("classifies informational fallback notes separately from actionable sync warnings and formats plain-text stage labels", () => {
     const informationalMessages = [
       "Pages disabled or not enabled for this course — fetching front page and any pages linked from Modules instead",
       "Pages index restricted — fetching front page and pages linked from Modules instead",
@@ -434,6 +588,22 @@ describe("Sync Center UI & metadata resolution", () => {
       expect(isInformationalSyncNote(message)).toBe(false);
     }
 
+    expect(
+      formatWarningStageLabel(
+        "embedded_files",
+        "Embedded file 9921 could not be resolved (HTTP 403)",
+      ),
+    ).toBe("files · 403");
+    expect(
+      formatWarningStageLabel(
+        "downloads",
+        "Failed to download lecture-07.pdf (503)",
+      ),
+    ).toBe("downloads · 503");
+    expect(formatWarningStageLabel("pages", "Pages index restricted")).toBe(
+      "pages",
+    );
+
     const partitioned = partitionSyncWarnings([
       {
         runId: "run-mix",
@@ -463,7 +633,7 @@ describe("Sync Center UI & metadata resolution", () => {
     ]);
   });
 
-  it("prioritizes actionable warnings above collapsed informational fallback notes when both are present", async () => {
+  it("prioritizes Needs attention issues above collapsed Skipped & notes with plain-text stage labels and zero badges", async () => {
     const user = userEvent.setup();
     useSyncStore.setState({
       snapshot: {
@@ -520,24 +690,30 @@ describe("Sync Center UI & metadata resolution", () => {
 
     const card = await screen.findByTestId("sync-warnings-card");
     expect(
-      within(card).getByText("Sync warnings (2) · 3 notes"),
+      within(card).getByText(/Needs attention \(2\)/i),
     ).toBeInTheDocument();
+    expect(within(card).getByText(/3 notes/i)).toBeInTheDocument();
 
-    // Actionable issues are immediately visible at the top
+    // Zero <Badge> pills inside the warnings ledger
+    expect(card.querySelectorAll('[data-slot="badge"]')).toHaveLength(0);
+
+    // Actionable issues are immediately visible with plain-text stage · status labels
     const issuesList = within(card).getByTestId("sync-actionable-warnings");
     expect(
       within(issuesList).getByText("Failed to download lecture-07.pdf (503)"),
     ).toBeInTheDocument();
+    expect(within(issuesList).getByText("downloads · 503")).toBeInTheDocument();
     expect(
       within(issuesList).getByText(
         "Embedded file 4412 (Midterm Review) inaccessible (HTTP 403)",
       ),
     ).toBeInTheDocument();
+    expect(within(issuesList).getByText("files · 403")).toBeInTheDocument();
 
-    // Informational fallback notes are separated into a collapsed subsection by default
+    // Informational fallback notes are collapsed by default under "Skipped & notes"
     const notesSection = within(card).getByTestId("sync-informational-notes");
     const notesToggle = within(notesSection).getByRole("button", {
-      name: /Course tab fallbacks & notes \(3\)/i,
+      name: /Skipped & notes \(3\)/i,
     });
     expect(notesToggle).toBeInTheDocument();
     expect(
@@ -563,7 +739,7 @@ describe("Sync Center UI & metadata resolution", () => {
     expect(screen.queryByTestId("sync-warnings-card")).not.toBeInTheDocument();
   });
 
-  it("renders informational fallback notes cleanly without warning framing when zero actionable issues exist, and supports dismissing", async () => {
+  it("collapses informational fallback notes by default when zero actionable issues exist, toggles cleanly, and supports dismissing", async () => {
     const user = userEvent.setup();
     useSyncStore.setState({
       snapshot: {
@@ -597,23 +773,93 @@ describe("Sync Center UI & metadata resolution", () => {
 
     const card = await screen.findByTestId("sync-warnings-card");
     expect(
-      within(card).getByText("Course tab fallbacks & notes (2)"),
-    ).toBeInTheDocument();
-    expect(
       within(card).queryByTestId("sync-actionable-warnings"),
     ).not.toBeInTheDocument();
 
-    const notesList = within(card).getByTestId("sync-informational-notes");
+    const notesSection = within(card).getByTestId("sync-informational-notes");
+    const notesToggle = within(notesSection).getByRole("button", {
+      name: /Skipped & notes \(2\)/i,
+    });
+    // Collapsed by default so routine 403/locked tab notices never look like a wall of errors
     expect(
-      within(notesList).getByText(/PHIL 204: Files tab restricted/i),
+      within(notesSection).queryByText(/PHIL 204: Files tab restricted/i),
+    ).not.toBeInTheDocument();
+
+    await user.click(notesToggle);
+    expect(
+      within(notesSection).getByText(/PHIL 204: Files tab restricted/i),
     ).toBeInTheDocument();
+    expect(within(notesSection).getByText("files · 403")).toBeInTheDocument();
     expect(
-      within(notesList).getByText(/Pages index restricted/i),
+      within(notesSection).getByText(/Pages index restricted/i),
     ).toBeInTheDocument();
 
     await user.click(
       within(card).getByRole("button", { name: "Dismiss sync warnings" }),
     );
     expect(screen.queryByTestId("sync-warnings-card")).not.toBeInTheDocument();
+  });
+
+  it("supports inline quick-select in DiscoveredCoursesStrip and clean Cancel / Re-authenticate actions in SessionExpiredModal", async () => {
+    const user = userEvent.setup();
+    const addSpy = vi
+      .spyOn(ipc, "syncAddCourses")
+      .mockResolvedValue({ runId: "run-sel-1" });
+
+    renderWithQueryClient(
+      <DiscoveredCoursesStrip
+        discoveredCourses={[
+          {
+            accountId: "demo-univ",
+            institutionName: "Pacific Tech (Demo)",
+            canvasCourseId: 220,
+            courseCode: "CS 220",
+            name: "Distributed Systems",
+            termName: "Fall 2026",
+            instructorNames: [],
+            activityReason: "Active term",
+            discoveredAt: "2026-09-05T12:00:00Z",
+          },
+          {
+            accountId: "demo-univ",
+            institutionName: "Pacific Tech (Demo)",
+            canvasCourseId: 250,
+            courseCode: "STAT 250",
+            name: "Probability Theory",
+            termName: "Fall 2026",
+            instructorNames: [],
+            activityReason: "Active term",
+            discoveredAt: "2026-09-05T12:00:00Z",
+          },
+        ]}
+      />,
+    );
+
+    const strip = screen.getByTestId("discovered-courses-strip");
+    // Deselect STAT 250 inline -> button updates to Add & Sync (1) and only adds CS 220
+    await user.click(within(strip).getByLabelText("Select STAT 250"));
+    const addBtn = within(strip).getByRole("button", {
+      name: /Add & Sync \(1\)/i,
+    });
+    await user.click(addBtn);
+
+    await waitFor(() => {
+      expect(addSpy).toHaveBeenCalledWith("demo-univ", [220]);
+    });
+    addSpy.mockRestore();
+
+    // SessionExpiredModal single-section dialog supports direct Cancel dismissal
+    useSyncStore.getState().handleAuthRequired({
+      runId: "run-exp-1",
+      institutionName: "Pacific Tech (Demo)",
+      institutionUrl: "https://canvas.pacifictech.edu",
+      reason: "Session expired during module sync",
+    });
+
+    renderWithQueryClient(<SessionExpiredModal />);
+    expect(screen.getByText("Your school session expired")).toBeInTheDocument();
+    expect(screen.getByText("Pacific Tech (Demo)")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(useSyncStore.getState().sessionExpired).toBeNull();
   });
 });

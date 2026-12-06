@@ -327,18 +327,18 @@ export function LeftRail({
       </div>
 
       {/* Brand + command bar trigger */}
-      <div className="px-3 pb-3 space-y-3">
-        <div className="flex items-center gap-2.5 px-1">
+      <div className="px-2.5 pb-2.5 space-y-2">
+        <div className="flex items-center gap-2 px-1">
           <span
             data-launch-brand-target="sidebar"
             className={cn(
-              "size-6.5 rounded-[6px] flex items-center justify-center shrink-0 shadow-2xs",
+              "size-6 rounded-[6px] flex items-center justify-center shrink-0 shadow-2xs",
               launchFlightPending && "opacity-0",
             )}
           >
             <LockerBrandMark className="size-full" />
           </span>
-          <span className="text-[14px] font-semibold tracking-tight text-foreground">
+          <span className="text-[15px] font-semibold tracking-[-0.02em] text-foreground">
             Locker
           </span>
         </div>
@@ -350,7 +350,7 @@ export function LeftRail({
             onNavigate?.();
           }}
           className={cn(
-            "w-full h-8.5 flex items-center justify-between gap-2 px-2.5 rounded-lg bg-[var(--surface-sunken)] border border-border/80 text-[13px] text-muted-foreground hover:text-foreground hover:border-[var(--border-strong)] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/30",
+            "w-full h-8 flex items-center justify-between gap-2 px-2.5 rounded-lg bg-[var(--surface-sunken)] border border-border/70 text-[13px] text-muted-foreground hover:text-foreground hover:border-[var(--border-strong)] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/30",
             "transition-[background-color,border-color,color] duration-[var(--duration-fast)] ease-[var(--ease-out-quart)]",
           )}
         >
@@ -358,7 +358,7 @@ export function LeftRail({
             <Search className="size-3.5 shrink-0" aria-hidden="true" />
             <span>Search vault…</span>
           </span>
-          <kbd className="inline-flex items-center rounded-md border border-border/80 bg-card px-1.5 py-px text-xs font-sans font-medium text-muted-foreground">
+          <kbd className="inline-flex items-center text-[11.5px] font-sans font-medium text-muted-foreground/85 tabular-nums">
             {formatShortcut("K")}
           </kbd>
         </button>
@@ -412,8 +412,8 @@ export function LeftRail({
       </nav>
 
       {/* Courses tree */}
-      <div className="mt-4 flex-1 overflow-y-auto px-2 pb-3 border-t border-sidebar-border/60 pt-3">
-        <div className="px-2.5 mb-1.5 flex items-center justify-between gap-2">
+      <div className="mt-2.5 flex-1 overflow-y-auto px-2 pb-2.5 border-t border-sidebar-border/60 pt-2.5">
+        <div className="px-2 mb-1 flex items-center justify-between gap-2">
           <p className="text-xs font-semibold text-muted-foreground">Courses</p>
           <Tooltip>
             <TooltipTrigger asChild>
@@ -437,14 +437,14 @@ export function LeftRail({
         </div>
 
         {institutionMeta.hasMultiple && (
-          <div className="px-1 mb-2">
+          <div className="px-0.5 mb-1.5">
             <Select
               value={effectiveInstitutionId}
               onValueChange={setSelectedInstitutionId}
             >
               <SelectTrigger
                 aria-label="Filter sidebar by institution"
-                className="w-full h-8 rounded-lg bg-[var(--surface-sunken)] border-border/80 shadow-none text-[13px]"
+                className="w-full h-7.5 rounded-lg bg-[var(--surface-sunken)] border-border/70 shadow-none text-[13px]"
               >
                 <SelectValue />
               </SelectTrigger>
@@ -472,12 +472,12 @@ export function LeftRail({
         )}
 
         {terms.length === 0 && courses.length > 0 && (
-          <p className="px-2.5 py-2 text-xs text-muted-foreground">
+          <p className="px-2 py-2 text-xs text-muted-foreground">
             No courses from this institution yet.
           </p>
         )}
 
-        <div className="space-y-1.5">
+        <div className="space-y-1">
           {terms.map((group) => {
             const termName = group.label;
             const list = group.courses;
@@ -494,7 +494,7 @@ export function LeftRail({
                     type="button"
                     title={rawTooltip}
                     className={cn(
-                      "w-full h-7 flex items-center gap-1.5 px-2 rounded-md text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-sidebar-accent/50 cursor-pointer",
+                      "w-full h-6.5 flex items-center gap-1.5 px-2 rounded-md text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-sidebar-accent/50 cursor-pointer",
                       ROW_TRANSITION,
                     )}
                   >
@@ -510,7 +510,7 @@ export function LeftRail({
                   </button>
                 </CollapsibleTrigger>
                 <CollapsibleContent>
-                  <ul className="mt-0.5 space-y-0.5 list-none m-0 p-0">
+                  <ul className="mt-0.5 space-y-px list-none m-0 p-0">
                     {list.map((c) => {
                       const active =
                         activeView === "course" && activeCourseId === c.id;
@@ -535,11 +535,8 @@ export function LeftRail({
                                 : display.fullTooltip
                             }
                             className={cn(
-                              "w-full flex gap-2 pl-4 pr-2 rounded-md text-[13px] cursor-pointer text-left",
+                              "w-full h-7.5 flex items-center gap-2 pl-4 pr-2 rounded-md text-[13px] cursor-pointer text-left",
                               ROW_TRANSITION,
-                              compactInst
-                                ? "items-start py-1.5"
-                                : "items-center h-7.5",
                               active
                                 ? "bg-sidebar-accent text-sidebar-accent-foreground"
                                 : "text-muted-foreground hover:bg-sidebar-accent/60 hover:text-sidebar-foreground",
@@ -547,37 +544,32 @@ export function LeftRail({
                           >
                             <span
                               aria-hidden="true"
-                              className={cn(
-                                "size-2 rounded-full shrink-0",
-                                compactInst && "mt-1.5",
-                              )}
+                              className="size-2 rounded-full shrink-0"
                               style={{ backgroundColor: accent.dotColor }}
                             />
-                            <span className="min-w-0 flex-1 flex flex-col gap-0.5">
-                              <span className="truncate">
-                                <span
-                                  className={cn(
-                                    "font-medium",
-                                    active
-                                      ? "text-foreground"
-                                      : "text-foreground/90",
-                                  )}
-                                >
-                                  {display.shortCode}
-                                </span>
-                                <span className="text-muted-foreground ml-1.5">
-                                  {display.cleanTitle}
-                                </span>
+                            <span className="min-w-0 flex-1 truncate">
+                              <span
+                                className={cn(
+                                  "font-medium tabular-nums",
+                                  active
+                                    ? "text-foreground"
+                                    : "text-foreground/90",
+                                )}
+                              >
+                                {display.shortCode}
                               </span>
-                              {compactInst && (
-                                <span
-                                  data-testid="rail-institution-badge"
-                                  className="self-start max-w-full truncate rounded-full bg-[var(--surface-sunken)] px-1.5 text-xs leading-5 font-sans text-muted-foreground"
-                                >
-                                  {compactInst}
-                                </span>
-                              )}
+                              <span className="text-muted-foreground ml-1.5">
+                                {display.cleanTitle}
+                              </span>
                             </span>
+                            {compactInst && (
+                              <span
+                                data-testid="rail-institution-badge"
+                                className="ml-auto shrink-0 max-w-[74px] truncate text-[11.5px] leading-none text-muted-foreground/80"
+                              >
+                                {compactInst}
+                              </span>
+                            )}
                           </button>
                         </li>
                       );
@@ -590,15 +582,15 @@ export function LeftRail({
         </div>
       </div>
 
-      {/* Background Sync Activity Pill */}
+      {/* Background Sync Activity Strip */}
       {isSyncRunning && (
-        <div className="px-2 pb-2 pt-1">
+        <div className="px-2 pb-1.5 pt-1">
           <button
             type="button"
             data-testid="rail-sync-activity-pill"
             onClick={() => navigateTo("sync")}
             aria-label={`Background sync activity: ${activityTitle}`}
-            className="w-full rounded-lg border border-border/80 bg-card/90 px-2.5 py-2 text-left cursor-pointer transition-[background-color,border-color] duration-[var(--duration-fast)] ease-[var(--ease-out-quart)] hover:bg-card hover:border-[var(--border-strong)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/30 space-y-1.5"
+            className="w-full rounded-lg border border-sidebar-border bg-[var(--surface-sunken)]/75 px-2.5 py-1.5 text-left cursor-pointer transition-[background-color,border-color] duration-[var(--duration-fast)] ease-[var(--ease-out-quart)] hover:bg-card/85 hover:border-[var(--border-strong)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/30 space-y-1"
           >
             <div className="flex items-center justify-between gap-2 min-w-0">
               <span className="inline-flex items-center gap-1.5 min-w-0 text-xs font-medium text-foreground">
@@ -615,9 +607,9 @@ export function LeftRail({
             <p className="text-xs text-muted-foreground truncate leading-snug">
               {activityDetail}
             </p>
-            <div className="h-1 w-full rounded-full bg-[var(--surface-sunken)] overflow-hidden">
+            <div className="h-1 w-full rounded-full bg-sidebar-border/80 overflow-hidden">
               <div
-                className="h-full rounded-full bg-primary transition-[width] duration-[var(--duration-normal)] ease-[var(--ease-out-quart)] motion-safe:animate-pulse"
+                className="h-full rounded-full bg-primary transition-[width] duration-[var(--duration-normal)] ease-[var(--ease-out-quart)]"
                 style={{ width: `${Math.max(8, activityPct)}%` }}
               />
             </div>
@@ -625,12 +617,12 @@ export function LeftRail({
         </div>
       )}
 
-      {/* Ambient Update Available Pill */}
+      {/* Ambient Update Available Strip */}
       {showUpdatePill && (
-        <div className="px-2 pb-2 pt-1">
+        <div className="px-2 pb-1.5 pt-1">
           <div
             data-testid="rail-update-pill"
-            className="w-full rounded-lg border border-border/80 bg-card/90 flex items-center gap-1 pr-1 transition-[background-color,border-color] duration-[var(--duration-fast)] ease-[var(--ease-out-quart)] hover:bg-card hover:border-[var(--border-strong)]"
+            className="w-full h-8 rounded-lg border border-sidebar-border bg-[var(--surface-sunken)]/75 flex items-center gap-1 pr-1 transition-[background-color,border-color] duration-[var(--duration-fast)] ease-[var(--ease-out-quart)] hover:bg-card/85 hover:border-[var(--border-strong)]"
           >
             <button
               type="button"
@@ -639,7 +631,7 @@ export function LeftRail({
                 onNavigate?.();
               }}
               aria-label={`View available update v${updateVersionLabel}`}
-              className="flex-1 min-w-0 flex items-center gap-2 px-2.5 py-2 text-left text-xs font-medium text-foreground cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/30 rounded-l-lg"
+              className="flex-1 min-w-0 h-full flex items-center gap-2 px-2.5 text-left text-xs font-medium text-foreground cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/30 rounded-l-lg"
             >
               <ArrowDownCircle
                 className="size-3.5 shrink-0 text-primary"
@@ -662,7 +654,7 @@ export function LeftRail({
       )}
 
       {/* Settings + light/dark toggle */}
-      <div className="p-2 border-t border-sidebar-border flex items-center gap-1">
+      <div className="px-2 py-1.5 border-t border-sidebar-border flex items-center gap-1">
         <button
           type="button"
           onClick={() => navigateTo("settings")}

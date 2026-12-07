@@ -63,7 +63,7 @@ regex = "1"
 # Database & Connection pooling (aligned rusqlite 0.42 + r2d2_sqlite 0.37)
 rusqlite = { version = "0.42", features = ["bundled"] }
 r2d2 = "0.8"
-r2d2_sqlite = "0.37"
+r2d2_sqlite = "0.38"
 
 # OS credential storage + envelope encryption (master key in OS store, AEAD ciphertext on disk)
 keyring = { version = "3", features = [
